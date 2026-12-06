@@ -78,10 +78,10 @@ flowchart TB
 
 ## Game loop (head-to-head / Calpoker)
 
-1. Platform creates chia-gaming lobby room via `ChiaGamingClient`.
-2. Players connect wallets (WalletConnect) and open state channel.
-3. Moves exchanged off-chain (potato protocol); platform mirrors events for analytics only.
-4. Session close → single on-chain payout transaction.
+1. For Calpoker, Space Poker, and Krunk, players meet on a chia-gaming hub (WebSocket relay) and open a channel from the player app.
+2. DAT Arcade matches are hosted on this API: commit-reveal course seed, one input tape each, replayed settlement.
+3. Moves for registered Rue games travel off-chain (potato protocol). Arcade tapes are replayed by `@dat-poker/arcade` until a game is added to `games/registry.json`.
+4. Session close for a chia-gaming channel is a single on-chain payout. Arcade outcome hashes are the settlement fact the hub stores.
 
 ## Trust model
 

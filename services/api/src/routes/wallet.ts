@@ -40,7 +40,9 @@ export function registerWalletRoutes(app: FastifyInstance, chia: ChiaGamingClien
       },
       chiaGaming: {
         lobbyUrl: chia.lobbyBaseUrl,
+        hubUrl: chia.hubBaseUrl,
         gameUrl: chia.gameBaseUrl,
+        playerUrl: chia.gameBaseUrl,
       },
     };
   });

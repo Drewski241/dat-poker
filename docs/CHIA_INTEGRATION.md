@@ -10,23 +10,62 @@ This platform integrates with **[Chia-Network/chia-gaming](https://github.com/Ch
 
 Developer guide: [Chia Gaming Developers Guide](https://docs.chia.net/guides/gaming-developers-guide)
 
+## What GitHub says right now
+
+Checked against [Chia-Network/chia-gaming](https://github.com/Chia-Network/chia-gaming) on Dec 5, 2026 (Pacific):
+
+| Fact | Value |
+|------|--------|
+| Latest release | `0.4.0-beta.3`, published Nov 24, 2026, 3:03 PM PT |
+| README on `main` | Still an early-beta warning. Mainnet play works; bugs are expected. |
+| `main` after the tag | Commits through Dec 4, 2026, 11:44 AM PT (peer protocol v4, Rue referee and games) |
+| Production games in `games/registry.json` | `calpoker`, `spacepoker`, `krunk` |
+| Hub | WebSocket relay only: `/ws/hub` and `/ws/game`. It does not hold funds. |
+
+GitHub publishes beta tags as normal releases. That is not a stable graduation. The product name is still beta.
+
 ## Running chia-gaming locally (optional)
 
 ```bash
 git clone https://github.com/Chia-Network/chia-gaming.git
 cd chia-gaming
-./build-docker-images.sh
-# Frontend :3000, Lobby :3001, Simulator :5800
+./run-local-demo.sh
+# Player http://localhost:3002
+# Hub    http://localhost:3003
+# Simulator http://localhost:5800
 ```
 
 Point this monorepo at those services:
 
 ```env
+CHIA_GAMING_HUB_URL=http://localhost:3003
+CHIA_GAMING_GAME_URL=http://localhost:3002
+# Older lobby builds only:
 CHIA_GAMING_LOBBY_URL=http://localhost:3001
-CHIA_GAMING_GAME_URL=http://localhost:3000
 ```
 
-> **Alpha warning:** Live WalletConnect testing can leave funds on-chain after shutdown. Prefer the simulator for development.
+To host a chia-gaming hub yourself, unpack the hub archive from the release and run:
+
+```bash
+PORT=5801 node service.js --self https://hub.example.com/ --dir .
+```
+
+Players paste that URL into the hub picker in the [player app](https://chia-network.github.io/chia-gaming/player/).
+
+> **Beta warning:** Live WalletConnect testing can still strand a channel if both players do not finish shutdown. Prefer the simulator, and keep stakes small.
+
+## DAT Arcade hub
+
+The web app's **Arcade hub** is this site's match room for short two-player action games (pool-deck race, hunt, cloud course, and five more). It is not the chia-gaming WebSocket hub, and these games are not in `games/registry.json`, so the on-chain referee does not enforce them yet.
+
+A wager on this hub works like a state-channel hand, with the API as the replay referee:
+
+1. Each player commits a seed, then both reveal. The course seed is the mix of the two reveals.
+2. Each player submits one packed input tape. Scores stay hidden until both tapes are in.
+3. The API replays both tapes. The higher score takes the pot. A tie returns both stakes. The outcome hash is `sha256` of the game, seed, tapes, and scores.
+4. The browser replays the same tapes with `@dat-poker/arcade` and checks the scores.
+
+`GET /v1/arcade/hub` reports the upstream beta snapshot, whether the configured chia-gaming hub answers HTTP, and the arcade catalog. Matches live in memory until the API restarts.
 
 ## Integration modes
 
@@ -65,7 +104,7 @@ WalletConnect project ID is required for production wallet flows. See [WALLETCON
 
 ## Next implementation steps
 
-1. Wire real lobby API paths from chia-gaming OpenAPI (alpha APIs may change).
+1. Register an arcade game as a Rue package in chia-gaming when the beta API settles. Until then the DAT hub replays tapes. The old `POST /api/rooms` adapter remains for pre-0.4 lobbies.
 2. Add settlement worker service consuming Kafka hand-complete events.
 3. Implement Chialisp escrow puzzle templates for ring-game buy-ins.
 4. Simulator E2E test harness in CI (Docker compose profile).

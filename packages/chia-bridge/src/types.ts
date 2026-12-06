@@ -26,6 +26,8 @@ export interface WalletConnectConfig {
 export interface ChiaBridgeConfig {
   network: ChiaNetwork;
   lobbyUrl: string;
+  /** Current chia-gaming hub (WebSocket relay). Falls back to lobbyUrl. */
+  hubUrl?: string;
   gameUrl: string;
   coinsetUrl: string;
   walletConnect?: WalletConnectConfig;

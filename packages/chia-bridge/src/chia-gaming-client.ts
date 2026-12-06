@@ -1,7 +1,9 @@
 import type { ChiaBridgeConfig, LobbyRoom, StateChannelSession } from "./types.js";
 
 /**
- * HTTP adapter for Chia-Network/chia-gaming lobby + game services.
+ * Adapter for Chia-Network/chia-gaming.
+ * Current hubs are WebSocket relays (`/ws/hub`, `/ws/game`). The REST
+ * `/api/rooms` call remains for older lobby builds.
  * @see https://github.com/Chia-Network/chia-gaming
  */
 export class ChiaGamingClient {
@@ -11,25 +13,27 @@ export class ChiaGamingClient {
     return this.config.lobbyUrl.replace(/\/$/, "");
   }
 
+  get hubBaseUrl(): string {
+    return (this.config.hubUrl ?? this.config.lobbyUrl).replace(/\/$/, "");
+  }
+
   get gameBaseUrl(): string {
     return this.config.gameUrl.replace(/\/$/, "");
   }
 
-  /** Health check against lobby service. */
+  /** Reachability of the configured hub. A 200 from `/` or `/health` counts. */
+  async pingHub(): Promise<boolean> {
+    return pingHttp(this.hubBaseUrl);
+  }
+
+  /** Reachability of the legacy lobby URL. */
   async pingLobby(): Promise<boolean> {
-    try {
-      const res = await fetch(`${this.lobbyBaseUrl}/health`, {
-        signal: AbortSignal.timeout(5000),
-      });
-      return res.ok;
-    } catch {
-      return false;
-    }
+    return pingHttp(this.lobbyBaseUrl);
   }
 
   /**
-   * Create a head-to-head room for Chia Gaming (Calpoker / state channel flow).
-   * Exact API shape may change with chia-gaming alpha releases.
+   * Create a head-to-head room on a legacy lobby that still exposes REST.
+   * chia-gaming 0.4 hubs do not. DAT Arcade matches are opened on this API instead.
    */
   async createHeadToHeadRoom(params: {
     variant: string;
@@ -71,4 +75,16 @@ export class ChiaGamingClient {
       openedAt: new Date().toISOString(),
     };
   }
+}
+
+async function pingHttp(base: string): Promise<boolean> {
+  for (const path of ["/", "/health"]) {
+    try {
+      const res = await fetch(`${base}${path}`, { signal: AbortSignal.timeout(800) });
+      if (res.ok) return true;
+    } catch {
+      /* try the other path */
+    }
+  }
+  return false;
 }

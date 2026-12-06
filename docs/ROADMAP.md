@@ -11,7 +11,7 @@
 
 ## Phase 1 — Playable MVP
 
-- [ ] Web client (table UI, action buttons)
+- [x] Web client (poker room, arcade hub)
 - [ ] Full hand lifecycle API (start, seed, action, showdown)
 - [ ] Postgres persistence for tables/hands/events
 - [ ] Redis pub/sub for gateway fanout
