@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { CAT_MOJOS_PER_TOKEN, formatDatMojos, resolveDatMinBuyInMojos } from "./dat-units.js";
+import {
+  CAT_MOJOS_PER_TOKEN,
+  formatDatMojos,
+  formatStake,
+  formatXchMojos,
+  resolveDatMinBuyInMojos,
+  XCH_MOJOS_PER_COIN,
+} from "./dat-units.js";
 
 describe("formatDatMojos", () => {
   it("formats whole DAT tokens from CAT mojos", () => {
@@ -14,6 +21,16 @@ describe("formatDatMojos", () => {
 
   it("uses 1000 mojos per token", () => {
     expect(CAT_MOJOS_PER_TOKEN).toBe(1000n);
+  });
+});
+
+describe("formatXchMojos", () => {
+  it("formats whole and fractional XCH from 1e12 mojos", () => {
+    expect(XCH_MOJOS_PER_COIN).toBe(1_000_000_000_000n);
+    expect(formatXchMojos(XCH_MOJOS_PER_COIN)).toBe("1 XCH");
+    expect(formatXchMojos(10_000_000_000n)).toBe("0.01 XCH");
+    expect(formatStake("1000", "dat")).toBe("1 DAT");
+    expect(formatStake("1000000000", "xch")).toBe("0.001 XCH");
   });
 });
 

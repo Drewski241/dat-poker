@@ -76,6 +76,68 @@ export interface WithdrawResult {
   note: string;
 }
 
+export interface ArcadeGameCard {
+  id: string;
+  title: string;
+  blurb: string;
+  how: string;
+  controls: string;
+  palette: { sky: string; accent: string; player: string; wash: string };
+}
+
+export interface ArcadeHubInfo {
+  name: string;
+  upstream: {
+    repoUrl: string;
+    playerAppUrl: string;
+    homepageUrl: string;
+    release: string;
+    releasePublishedAt: string;
+    stage: string;
+    productionGames: string[];
+    hubSockets: string[];
+    localDemo: { playerUrl: string; hubUrl: string; simulatorUrl: string };
+    note: string;
+  };
+  configuredHubUrl: string;
+  configuredPlayerUrl: string;
+  upstreamHubReachable: boolean;
+  legacyLobbyReachable: boolean;
+  openChallenges: number;
+  games: ArcadeGameCard[];
+}
+
+export interface ArcadeMatch {
+  id: string;
+  gameId: string;
+  title: string;
+  stakeMojos: string;
+  asset: "dat" | "xch";
+  playerA: string;
+  playerB: string | null;
+  status: "seeding" | "playing" | "settled";
+  createdAt: string;
+  commitA: boolean;
+  commitB: boolean;
+  revealedA: boolean;
+  revealedB: boolean;
+  courseSeed: number | null;
+  tapeASubmitted: boolean;
+  tapeBSubmitted: boolean;
+  lobbyNote: string;
+  scoreA?: number;
+  scoreB?: number;
+  ticksA?: number;
+  ticksB?: number;
+  tapeA?: number[];
+  tapeB?: number[];
+  winnerId?: string | null;
+  reason?: "higher-score" | "draw";
+  payoutA?: string;
+  payoutB?: string;
+  outcomeHash?: string;
+}
+
 export interface TableSeat {
   playerId: string;
   seatIndex: number;
@@ -200,6 +262,45 @@ export const api = {
     request<{ ok: boolean; hand: HandState }>(`/v1/tables/${tableId}/hands/deal`, {
       method: "POST",
       body: "{}",
+    }),
+
+  arcadeHub: () => request<ArcadeHubInfo>("/v1/arcade/hub"),
+
+  arcadeMatches: () => request<{ matches: ArcadeMatch[] }>("/v1/arcade/matches"),
+
+  arcadeMatch: (matchId: string) => request<ArcadeMatch>(`/v1/arcade/matches/${matchId}`),
+
+  createArcadeMatch: (body: {
+    gameId: string;
+    stakeMojos: string;
+    asset: "dat" | "xch";
+    playerA: string;
+    playerB?: string;
+  }) =>
+    request<ArcadeMatch>("/v1/arcade/matches", { method: "POST", body: JSON.stringify(body) }),
+
+  joinArcadeMatch: (matchId: string, playerId: string) =>
+    request<ArcadeMatch>(`/v1/arcade/matches/${matchId}/join`, {
+      method: "POST",
+      body: JSON.stringify({ playerId }),
+    }),
+
+  commitArcadeSeed: (matchId: string, playerId: string, commit: string) =>
+    request<ArcadeMatch>(`/v1/arcade/matches/${matchId}/commit`, {
+      method: "POST",
+      body: JSON.stringify({ playerId, commit }),
+    }),
+
+  revealArcadeSeed: (matchId: string, playerId: string, seed: string) =>
+    request<ArcadeMatch>(`/v1/arcade/matches/${matchId}/reveal`, {
+      method: "POST",
+      body: JSON.stringify({ playerId, seed }),
+    }),
+
+  submitArcadeTape: (matchId: string, playerId: string, tape: number[]) =>
+    request<ArcadeMatch>(`/v1/arcade/matches/${matchId}/tape`, {
+      method: "POST",
+      body: JSON.stringify({ playerId, tape }),
     }),
 
   action: (tableId: string, playerId: string, action: PlayerAction, amountMojos?: string) =>

@@ -10,6 +10,7 @@ import { registerHealthRoutes } from "./routes/health.js";
 import { serializeForJson } from "./serialize.js";
 import { registerHandRoutes } from "./routes/hands.js";
 import { registerWalletRoutes } from "./routes/wallet.js";
+import { registerArcadeRoutes } from "./routes/arcade.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: resolve(__dirname, "../../../.env") });
@@ -20,7 +21,8 @@ const host = process.env.API_HOST ?? "0.0.0.0";
 const chiaClient = new ChiaGamingClient({
   network: (process.env.CHIA_NETWORK as "mainnet" | "testnet") ?? "mainnet",
   lobbyUrl: process.env.CHIA_GAMING_LOBBY_URL ?? "http://localhost:3001",
-  gameUrl: process.env.CHIA_GAMING_GAME_URL ?? "http://localhost:3000",
+  hubUrl: process.env.CHIA_GAMING_HUB_URL ?? "http://localhost:3003",
+  gameUrl: process.env.CHIA_GAMING_GAME_URL ?? "http://localhost:3002",
   coinsetUrl: process.env.COINSET_URL ?? "https://coinset.org",
   walletConnect: process.env.WALLETCONNECT_PROJECT_ID
     ? {
@@ -30,8 +32,8 @@ const chiaClient = new ChiaGamingClient({
     : undefined,
 });
 
-async function main(): Promise<void> {
-  const app = Fastify({ logger: true });
+export async function createApp(options?: { logger?: boolean }) {
+  const app = Fastify({ logger: options?.logger ?? false });
   await app.register(cors, { origin: true });
 
   app.addHook("preSerialization", async (_request, _reply, payload) => {
@@ -41,6 +43,7 @@ async function main(): Promise<void> {
 
   registerHealthRoutes(app, chiaClient);
   registerWalletRoutes(app, chiaClient);
+  registerArcadeRoutes(app, chiaClient);
   registerTableRoutes(app);
   registerHandRoutes(app);
 
@@ -48,11 +51,17 @@ async function main(): Promise<void> {
     variants: POKER_VARIANTS,
   }));
 
-  await app.listen({ port, host });
-  app.log.info(`API listening on http://${host}:${port}`);
+  return app;
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (!process.env.VITEST) {
+  createApp({ logger: true })
+    .then(async (app) => {
+      await app.listen({ port, host });
+      app.log.info(`API listening on http://${host}:${port}`);
+    })
+    .catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+}

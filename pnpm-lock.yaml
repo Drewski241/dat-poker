@@ -10,6 +10,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@dat-poker/arcade':
+        specifier: workspace:*
+        version: link:../../packages/arcade
       '@dat-poker/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -48,6 +51,15 @@ importers:
         specifier: ^6.3.5
         version: 6.4.3(@types/node@22.19.19)(tsx@4.22.4)
 
+  packages/arcade:
+    devDependencies:
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.6(@types/node@22.19.19)(tsx@4.22.4)
+
   packages/chia-bridge:
     dependencies:
       '@dat-poker/shared':
@@ -85,6 +97,9 @@ importers:
 
   services/api:
     dependencies:
+      '@dat-poker/arcade':
+        specifier: workspace:*
+        version: link:../../packages/arcade
       '@dat-poker/chia-bridge':
         specifier: workspace:*
         version: link:../../packages/chia-bridge

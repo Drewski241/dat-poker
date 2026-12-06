@@ -19,7 +19,7 @@ Libraries under `packages/*` are built/tested via workspace filters; there is no
 
 - Copy `.env.example` → `.env` before running services (root `.env` is loaded by API/gateway via `dotenv` where configured).
 - **Postgres/Redis** in `docker/docker-compose.yml` are **not wired** in application code yet; do not start Docker solely for REST poker flows.
-- **chia-gaming** (lobby `:3001`, game `:3000`) is optional unless testing `/health/chia-gaming` or Chia head-to-head flows. See `docs/CHIA_INTEGRATION.md`.
+- **chia-gaming** is optional. Current upstream (`0.4.0-beta.3`, still early beta) runs a player on `:3002`, a WebSocket hub on `:3003`, and a simulator on `:5800`. The DAT arcade hub in the web app does not need that process. See `docs/CHIA_INTEGRATION.md`.
 
 ### Standard commands (from repo root)
 

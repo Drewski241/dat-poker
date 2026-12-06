@@ -39,12 +39,13 @@ For **on-chain withdraw payouts**, run treasury Sage + `pnpm dev:treasury` on a 
 | Path | Purpose |
 |------|---------|
 | `packages/game-engine` | NLHE engine, commit-reveal shuffle, hand evaluation |
+| `packages/arcade` | Deterministic two-player mini games and tape settlement |
 | `packages/chia-bridge` | chia-gaming adapter, CAT payout offers, settlement proofs |
 | `packages/shared` | Types, variant catalog, DAT units, bet sizing |
-| `services/api` | REST API (tables, hands, wallet, withdraw) |
+| `services/api` | REST API (tables, hands, wallet, arcade hub, withdraw) |
 | `services/treasury-payout` | Treasury offer builder for on-chain DAT payouts |
 | `services/gateway` | WebSocket realtime |
-| `apps/web` | Web client — Sage WalletConnect, NLHE vs house |
+| `apps/web` | Web client — poker room and arcade hub |
 | `docs/` | Architecture, DAT token, Chia integration, roadmap |
 
 ## Create this repo on GitHub
