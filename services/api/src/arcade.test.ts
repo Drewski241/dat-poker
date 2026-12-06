@@ -15,7 +15,7 @@ describe("arcade hub", () => {
     const created = await app.inject({
       method: "POST",
       url: "/v1/arcade/matches",
-      payload: { gameId: "pool-deck", stakeMojos: "1000", playerA: "Ada", playerB: "Bram" },
+      payload: { gameId: "pool-deck", stakeMojos: "1000", asset: "dat", playerA: "Ada", playerB: "Bram" },
     });
     expect(created.statusCode).toBe(200);
     const match = created.json() as { id: string; status: string };
@@ -85,6 +85,39 @@ describe("arcade hub", () => {
     expect(body.payoutA).toBe("2000");
     expect(body.payoutB).toBe("0");
     expect(body.outcomeHash).toHaveLength(64);
+  });
+
+  it("opens an XCH seat in the waiting room and lets a second player sit", async () => {
+    const app = await appPromise;
+    const created = await app.inject({
+      method: "POST",
+      url: "/v1/arcade/matches",
+      payload: { gameId: "night-hunt", stakeMojos: "10000000000", asset: "xch", playerA: "Ada" },
+    });
+    expect(created.statusCode).toBe(200);
+    const seat = created.json() as { id: string; asset: string; playerB: string | null; stakeMojos: string };
+    expect(seat.asset).toBe("xch");
+    expect(seat.playerB).toBeNull();
+    expect(seat.stakeMojos).toBe("10000000000");
+
+    const listed = await app.inject({ method: "GET", url: "/v1/arcade/matches" });
+    const open = (listed.json().matches as { id: string; playerB: string | null }[]).find((match) => match.id === seat.id);
+    expect(open?.playerB).toBeNull();
+
+    const joined = await app.inject({
+      method: "POST",
+      url: `/v1/arcade/matches/${seat.id}/join`,
+      payload: { playerId: "Bram" },
+    });
+    expect(joined.statusCode).toBe(200);
+    expect(joined.json().playerB).toBe("Bram");
+
+    const rejected = await app.inject({
+      method: "POST",
+      url: "/v1/arcade/matches",
+      payload: { gameId: "cloud-run", stakeMojos: "1000", playerA: "Ada" },
+    });
+    expect(rejected.statusCode).toBe(400);
   });
 
   it("describes the upstream chia-gaming beta on the hub", async () => {

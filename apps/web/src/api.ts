@@ -112,6 +112,7 @@ export interface ArcadeMatch {
   gameId: string;
   title: string;
   stakeMojos: string;
+  asset: "dat" | "xch";
   playerA: string;
   playerB: string | null;
   status: "seeding" | "playing" | "settled";
@@ -269,7 +270,13 @@ export const api = {
 
   arcadeMatch: (matchId: string) => request<ArcadeMatch>(`/v1/arcade/matches/${matchId}`),
 
-  createArcadeMatch: (body: { gameId: string; stakeMojos: string; playerA: string; playerB?: string }) =>
+  createArcadeMatch: (body: {
+    gameId: string;
+    stakeMojos: string;
+    asset: "dat" | "xch";
+    playerA: string;
+    playerB?: string;
+  }) =>
     request<ArcadeMatch>("/v1/arcade/matches", { method: "POST", body: JSON.stringify(body) }),
 
   joinArcadeMatch: (matchId: string, playerId: string) =>

@@ -11,8 +11,11 @@ import {
   type ArcadeGameId,
 } from "@dat-poker/arcade";
 
-const MAX_STAKE = 100_000_000_000n;
+const MAX_DAT_STAKE = 100_000_000n;
+const MAX_XCH_STAKE = 1_000_000_000_000n;
 const MAX_MATCHES = 40;
+
+export type StakeAsset = "dat" | "xch";
 
 export class ArcadeRouteError extends Error {
   constructor(
@@ -27,6 +30,7 @@ interface ArcadeMatch {
   id: string;
   gameId: ArcadeGameId;
   stakeMojos: string;
+  asset: StakeAsset;
   playerA: string;
   playerB: string | null;
   commitA: string | null;
@@ -66,12 +70,20 @@ function cleanName(raw: unknown): string {
   return name;
 }
 
-function cleanStake(raw: unknown): string {
+function cleanAsset(raw: unknown): StakeAsset {
+  if (raw === "dat" || raw === "xch") return raw;
+  throw new ArcadeRouteError("Choose DAT or XCH", 400);
+}
+
+function cleanStake(raw: unknown, asset: StakeAsset): string {
   if (typeof raw !== "string" || !/^\d+$/.test(raw)) {
     throw new ArcadeRouteError("stakeMojos must be a whole number of mojos", 400);
   }
   const stake = BigInt(raw);
-  if (stake > MAX_STAKE) throw new ArcadeRouteError("Stake is above the arcade maximum", 400);
+  const cap = asset === "xch" ? MAX_XCH_STAKE : MAX_DAT_STAKE;
+  if (stake > cap) {
+    throw new ArcadeRouteError(asset === "xch" ? "XCH stake is above 1 XCH" : "DAT stake is above 100000 DAT", 400);
+  }
   return stake.toString();
 }
 
@@ -117,6 +129,7 @@ export function viewMatch(match: ArcadeMatch) {
     gameId: match.gameId,
     title: info?.title ?? match.gameId,
     stakeMojos: match.stakeMojos,
+    asset: match.asset,
     playerA: match.playerA,
     playerB: match.playerB,
     status,
@@ -162,17 +175,25 @@ export function getArcadeMatch(id: string) {
   return viewMatch(requireMatch(id));
 }
 
-export function createArcadeMatch(body: { gameId?: unknown; stakeMojos?: unknown; playerA?: unknown; playerB?: unknown }) {
+export function createArcadeMatch(body: {
+  gameId?: unknown;
+  stakeMojos?: unknown;
+  asset?: unknown;
+  playerA?: unknown;
+  playerB?: unknown;
+}) {
   if (typeof body.gameId !== "string" || !isArcadeGameId(body.gameId)) {
     throw new ArcadeRouteError("Unknown arcade game", 400);
   }
+  const asset = cleanAsset(body.asset);
   const playerA = cleanName(body.playerA);
   const playerB = body.playerB == null || body.playerB === "" ? null : cleanName(body.playerB);
   if (playerB && playerB === playerA) throw new ArcadeRouteError("The two players need different names", 400);
   const match: ArcadeMatch = {
     id: randomUUID(),
     gameId: body.gameId,
-    stakeMojos: cleanStake(body.stakeMojos),
+    stakeMojos: cleanStake(body.stakeMojos, asset),
+    asset,
     playerA,
     playerB,
     commitA: null,
@@ -277,6 +298,7 @@ export function submitArcadeTape(id: string, playerIdRaw: unknown, tapeRaw: unkn
       gameId: match.gameId,
       courseSeed: match.courseSeed,
       stakeMojos: BigInt(match.stakeMojos),
+      asset: match.asset,
       playerA: match.playerA,
       playerB: match.playerB,
       tapeA: match.tapeA,

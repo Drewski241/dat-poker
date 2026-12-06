@@ -50,7 +50,7 @@ export function registerArcadeRoutes(app: FastifyInstance, chia: ChiaGamingClien
     }
   });
 
-  app.post<{ Body: { gameId?: string; stakeMojos?: string; playerA?: string; playerB?: string } }>(
+  app.post<{ Body: { gameId?: string; stakeMojos?: string; asset?: string; playerA?: string; playerB?: string } }>(
     "/v1/arcade/matches",
     async (req, reply) => {
       try {

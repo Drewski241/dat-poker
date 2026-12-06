@@ -56,13 +56,13 @@ Players paste that URL into the hub picker in the [player app](https://chia-netw
 
 ## DAT Arcade hub
 
-The web app's **Arcade hub** is this site's match room for short two-player action games (pool-deck race, hunt, cloud course, and five more). It is not the chia-gaming WebSocket hub, and these games are not in `games/registry.json`, so the on-chain referee does not enforce them yet.
+The web app's **Arcade hub** is this site's waiting room for short two-player action games (pool-deck race, hunt, cloud course, and five more). A player opens a seat for **DAT** or **XCH**. The seat stays on the hub until someone sits in the other chair. It is not the chia-gaming WebSocket hub, and these games are not in `games/registry.json`, so the on-chain referee does not enforce them yet.
 
 A wager on this hub works like a state-channel hand, with the API as the replay referee:
 
 1. Each player commits a seed, then both reveal. The course seed is the mix of the two reveals.
 2. Each player submits one packed input tape. Scores stay hidden until both tapes are in.
-3. The API replays both tapes. The higher score takes the pot. A tie returns both stakes. The outcome hash is `sha256` of the game, seed, tapes, and scores.
+3. The API replays both tapes. The higher score takes the pot. A tie returns both stakes. The outcome hash is `sha256` of the game, seed, asset (DAT or XCH), stake, tapes, and scores.
 4. The browser replays the same tapes with `@dat-poker/arcade` and checks the scores.
 
 `GET /v1/arcade/hub` reports the upstream beta snapshot, whether the configured chia-gaming hub answers HTTP, and the arcade catalog. Matches live in memory until the API restarts.

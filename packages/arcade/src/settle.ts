@@ -26,6 +26,7 @@ export function settleRuns(params: {
   gameId: string;
   courseSeed: number;
   stakeMojos: bigint;
+  asset: "dat" | "xch";
   playerA: string;
   playerB: string;
   tapeA: readonly number[];
@@ -43,6 +44,7 @@ export function settleRuns(params: {
   const canonical = [
     params.gameId,
     params.courseSeed.toString(),
+    params.asset,
     stake.toString(),
     params.playerA,
     params.playerB,

@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { commitSeed, replay, sampleTape } from "@dat-poker/arcade";
-import { formatDatMojos } from "@dat-poker/shared";
+import { formatStake, type StakeAsset } from "@dat-poker/shared";
 import { api, type ArcadeHubInfo, type ArcadeMatch } from "../api.js";
 import { PlayField } from "./PlayField.js";
 
 type RoomMode = "hotseat" | "remote" | "sample";
 
-const STAKES = [
+const DAT_STAKES = [
   { mojos: "0", label: "Practice" },
   { mojos: "1000", label: "1 DAT" },
   { mojos: "10000", label: "10 DAT" },
   { mojos: "100000", label: "100 DAT" },
+];
+
+const XCH_STAKES = [
+  { mojos: "0", label: "Practice" },
+  { mojos: "1000000000", label: "0.001 XCH" },
+  { mojos: "10000000000", label: "0.01 XCH" },
+  { mojos: "100000000000", label: "0.1 XCH" },
 ];
 
 function randomSeed(): string {
@@ -34,6 +41,7 @@ export function ArcadeHub() {
   const [gameId, setGameId] = useState<string | null>(null);
   const [room, setRoom] = useState<{ matchId: string; mode: RoomMode; localIds: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState(() => localStorage.getItem("dat-arcade-name") ?? "");
 
   const refresh = useCallback(async () => {
     try {
@@ -48,7 +56,10 @@ export function ArcadeHub() {
 
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+    if (room) return;
+    const timer = window.setInterval(() => void refresh(), 2000);
+    return () => window.clearInterval(timer);
+  }, [refresh, room]);
 
   const game = hub?.games.find((item) => item.id === gameId) ?? null;
 
@@ -56,7 +67,7 @@ export function ArcadeHub() {
     <div>
       <header>
         <h1>DAT Arcade</h1>
-        <p className="tagline">Two-player mini games. Same course, two tapes, one stake.</p>
+        <p className="tagline">Waiting room for two-player mini games. Stake DAT or XCH, then take a chair.</p>
       </header>
 
       {offline && <div className="banner error">API offline. Run pnpm dev:api, then refresh.</div>}
@@ -100,6 +111,8 @@ export function ArcadeHub() {
       ) : game ? (
         <GameSetup
           game={game}
+          name={name}
+          onName={setName}
           onBack={() => setGameId(null)}
           onError={setError}
           onStart={(next) => {
@@ -111,12 +124,20 @@ export function ArcadeHub() {
         <Board
           games={hub?.games ?? []}
           matches={matches}
+          name={name}
+          onName={setName}
           onPick={setGameId}
-          onJoin={async (match, name) => {
+          onJoin={async (match) => {
+            const seated = name.trim();
+            if (!seated) {
+              setError("Put your name in the waiting room before you sit.");
+              return;
+            }
             setError(null);
             try {
-              await api.joinArcadeMatch(match.id, name);
-              setRoom({ matchId: match.id, mode: "remote", localIds: [name] });
+              localStorage.setItem("dat-arcade-name", seated);
+              if (match.playerA !== seated) await api.joinArcadeMatch(match.id, seated);
+              setRoom({ matchId: match.id, mode: "remote", localIds: [seated] });
             } catch (err) {
               setError((err as Error).message);
             }
@@ -130,13 +151,54 @@ export function ArcadeHub() {
 function Board(props: {
   games: ArcadeHubInfo["games"];
   matches: ArcadeMatch[];
+  name: string;
+  onName: (name: string) => void;
   onPick: (id: string) => void;
-  onJoin: (match: ArcadeMatch, name: string) => void;
+  onJoin: (match: ArcadeMatch) => void;
 }) {
   const open = props.matches.filter((match) => match.status !== "settled" && !match.playerB);
   const settled = props.matches.filter((match) => match.status === "settled").slice(0, 6);
   return (
     <>
+      <section className="panel">
+        <h2>Waiting room</h2>
+        <p className="muted">Open seats refresh on their own. Put your name in, then sit.</p>
+        <label className="field">
+          Your name
+          <input
+            value={props.name}
+            placeholder="Name in the waiting room"
+            onChange={(event) => {
+              props.onName(event.target.value);
+              localStorage.setItem("dat-arcade-name", event.target.value.trim());
+            }}
+          />
+        </label>
+        {open.length === 0 && <p className="muted">Both chairs are empty. Pick a game and open a seat.</p>}
+        {open.map((match) => {
+          const mine = props.name.trim() === match.playerA;
+          return (
+            <div key={match.id} className="seat-row">
+              <div>
+                <strong>{match.title}</strong>
+                <p className="muted small">{formatStake(match.stakeMojos, match.asset)} each</p>
+              </div>
+              <div className="chairs chairs-compact">
+                <div className="chair filled">
+                  <span>Seated</span>
+                  <strong>{match.playerA}</strong>
+                </div>
+                <div className="chair empty">
+                  <span>Open chair</span>
+                  <button type="button" onClick={() => props.onJoin(match)}>
+                    {mine ? "Return to your seat" : "Sit down"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </section>
       <section className="panel">
         <h2>Games</h2>
         <div className="game-grid">
@@ -154,20 +216,14 @@ function Board(props: {
           ))}
         </div>
       </section>
-      <section className="panel">
-        <h2>Open challenges</h2>
-        {open.length === 0 && <p className="muted">No one is waiting. Open a game and post a challenge.</p>}
-        {open.map((match) => (
-          <ChallengeRow key={match.id} match={match} onJoin={props.onJoin} />
-        ))}
-      </section>
       {settled.length > 0 && (
         <section className="panel">
           <h2>Recent settlements</h2>
           <ul className="players">
             {settled.map((match) => (
               <li key={match.id}>
-                <strong>{match.title}</strong> · {match.winnerId ?? "draw"} · {formatDatMojos(match.stakeMojos)} stake
+                <strong>{match.title}</strong> · {match.winnerId ?? "draw"} · {formatStake(match.stakeMojos, match.asset)}{" "}
+                stake
                 <span className="stack"> {match.outcomeHash?.slice(0, 12)}…</span>
               </li>
             ))}
@@ -178,45 +234,38 @@ function Board(props: {
   );
 }
 
-function ChallengeRow(props: { match: ArcadeMatch; onJoin: (match: ArcadeMatch, name: string) => void }) {
-  const [name, setName] = useState("");
-  return (
-    <div className="challenge">
-      <div>
-        <strong>{props.match.title}</strong>
-        <p className="muted small">
-          {props.match.playerA} · {formatDatMojos(props.match.stakeMojos)} each
-        </p>
-      </div>
-      <input value={name} placeholder="Your name" onChange={(event) => setName(event.target.value)} />
-      <button type="button" disabled={!name.trim()} onClick={() => props.onJoin(props.match, name.trim())}>
-        Join
-      </button>
-    </div>
-  );
-}
-
 function GameSetup(props: {
   game: ArcadeHubInfo["games"][number];
+  name: string;
+  onName: (name: string) => void;
   onBack: () => void;
   onError: (message: string | null) => void;
   onStart: (room: { matchId: string; mode: RoomMode; localIds: string[] }) => void;
 }) {
-  const [name, setName] = useState(() => localStorage.getItem("dat-arcade-name") ?? "Ada");
   const [rival, setRival] = useState("Bram");
+  const [asset, setAsset] = useState<StakeAsset>("dat");
   const [stake, setStake] = useState("1000");
   const [busy, setBusy] = useState(false);
+  const stakes = asset === "xch" ? XCH_STAKES : DAT_STAKES;
+
+  const chooseAsset = (next: StakeAsset) => {
+    setAsset(next);
+    setStake(next === "xch" ? "1000000000" : "1000");
+  };
 
   const start = async (mode: RoomMode) => {
     setBusy(true);
     props.onError(null);
     try {
-      localStorage.setItem("dat-arcade-name", name.trim());
+      const seated = props.name.trim();
+      if (mode !== "sample" && !seated) throw new Error("Put your name in before you sit.");
+      localStorage.setItem("dat-arcade-name", seated);
       const playerB = mode === "remote" ? undefined : mode === "sample" ? "Idle" : rival.trim();
-      const playerA = mode === "sample" ? "Skilled" : name.trim();
+      const playerA = mode === "sample" ? "Skilled" : seated;
       const match = await api.createArcadeMatch({
         gameId: props.game.id,
         stakeMojos: stake,
+        asset,
         playerA,
         playerB,
       });
@@ -242,14 +291,31 @@ function GameSetup(props: {
       </p>
       <label className="field">
         Your name
-        <input value={name} onChange={(event) => setName(event.target.value)} />
+        <input
+          value={props.name}
+          onChange={(event) => {
+            props.onName(event.target.value);
+            localStorage.setItem("dat-arcade-name", event.target.value.trim());
+          }}
+        />
       </label>
       <label className="field">
         Hotseat rival
         <input value={rival} onChange={(event) => setRival(event.target.value)} />
       </label>
+      <p>
+        <strong>Stake in</strong>
+      </p>
       <div className="row">
-        {STAKES.map((option) => (
+        <button type="button" className={asset === "dat" ? "" : "secondary"} onClick={() => chooseAsset("dat")}>
+          DAT
+        </button>
+        <button type="button" className={asset === "xch" ? "" : "secondary"} onClick={() => chooseAsset("xch")}>
+          XCH
+        </button>
+      </div>
+      <div className="row">
+        {stakes.map((option) => (
           <button
             key={option.mojos}
             type="button"
@@ -261,11 +327,11 @@ function GameSetup(props: {
         ))}
       </div>
       <div className="row">
-        <button type="button" disabled={busy} onClick={() => void start("hotseat")}>
-          Play hotseat
+        <button type="button" disabled={busy} onClick={() => void start("remote")}>
+          Sit in the waiting room
         </button>
-        <button type="button" className="secondary" disabled={busy} onClick={() => void start("remote")}>
-          Post a challenge
+        <button type="button" className="secondary" disabled={busy} onClick={() => void start("hotseat")}>
+          Play hotseat
         </button>
         <button type="button" className="secondary" disabled={busy} onClick={() => void start("sample")}>
           Settle a sample duel
@@ -370,7 +436,7 @@ function MatchRoom(props: {
   };
 
   const playerLabel = props.mode === "remote" ? props.localIds[0] : props.localIds[side];
-  const stakeLabel = match ? formatDatMojos(match.stakeMojos) : "";
+  const stakeLabel = match ? formatStake(match.stakeMojos, match.asset) : "";
 
   return (
     <section className="panel">
@@ -388,7 +454,25 @@ function MatchRoom(props: {
         <p>{props.mode === "sample" ? "Replaying the sample duel on the hub…" : "Locking both seeds…"}</p>
       )}
       {phase === "waiting" && props.mode === "remote" && match?.courseSeed == null && (
-        <p>Challenge {match?.id}. Share that id. The course locks after the other player joins and both seeds are in.</p>
+        <div className="waiting-room">
+          <p>
+            {match?.playerB
+              ? props.localIds[0] === match.playerA
+                ? `${match.playerB} sat down. Waiting for both seeds before the run starts.`
+                : "Both chairs are filled. Waiting for both seeds before the run starts."
+              : "You're seated. The other chair is open in the waiting room."}
+          </p>
+          <div className="chairs">
+            <div className="chair filled">
+              <span>Seated</span>
+              <strong>{match?.playerA}</strong>
+            </div>
+            <div className={match?.playerB ? "chair filled" : "chair empty"}>
+              <span>{match?.playerB ? "Seated" : "Open chair"}</span>
+              <strong>{match?.playerB ?? "Waiting…"}</strong>
+            </div>
+          </div>
+        </div>
       )}
       {phase === "waiting" && match?.courseSeed != null && <p>Tape submitted. Waiting for the other run.</p>}
       {phase === "between" && (
@@ -423,7 +507,11 @@ function MatchRoom(props: {
           <div className="banner win">
             {match.winnerId ? (
               <>
-                <strong>{match.winnerId}</strong> takes {formatDatMojos(match.payoutA && match.winnerId === match.playerA ? match.payoutA : match.payoutB ?? "0")}
+                <strong>{match.winnerId}</strong> takes{" "}
+                {formatStake(
+                  match.payoutA && match.winnerId === match.playerA ? match.payoutA : match.payoutB ?? "0",
+                  match.asset,
+                )}
               </>
             ) : (
               <>Draw. Each player keeps {stakeLabel}.</>
