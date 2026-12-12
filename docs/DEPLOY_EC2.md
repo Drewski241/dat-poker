@@ -4,36 +4,21 @@ Production deploys use the kit under **`deploy/aws-ec2/`** (Caddy/nginx, systemd
 
 Full runbook: **[deploy/aws-ec2/DEPLOY.md](../deploy/aws-ec2/DEPLOY.md)** and **[docs/BETA.md](./BETA.md)**.
 
-## Redeploy (Spirit Slots — required ref)
+## Redeploy (current beta)
 
-Spirit Slots and the tournament pool puzzle ship together on
-`cursor/fix-stampede-bigint-payout-6e1e`. Redeploying
-`cursor/trust-rails-fairness-7c36` (or the old MTT branch) replaces the UI with
-the lobby/MTT client and **removes** the slot machine. The tournament Chialisp
-is not on `cursor/spirit-slots-game-4501` by itself.
+Poker, Spirit Slots, accounts, the casino, and the arcade waiting room ship together on
+`cursor/arcade-on-beta-11e5`. Redeploying an older poker-only or slots-only branch
+replaces the live UI and drops whatever that branch does not contain. `up.sh` copies
+`/opt/dat-poker/data` and `.env` aside before `git checkout` and puts them back, so
+accounts, the ledger, jackpots, casino tables, and NFT race files stay on the host.
 
-On the beta host (Session Manager or SSH).
-
-**If `pull-spirit-slots.sh` is not on the box yet** (has not deployed this branch before), use
-**one** of these — they fetch `up.sh` from GitHub and do not need new local files:
+On the beta host (Session Manager or SSH):
 
 ```bash
-sudo bash -c 'export DAT_POKER_REPO_REF=cursor/fix-stampede-bigint-payout-6e1e; curl -fsSL "https://raw.githubusercontent.com/Drewski241/dat-poker/cursor/fix-stampede-bigint-payout-6e1e/deploy/aws-ec2/up.sh" | bash'
+sudo bash -c 'export DAT_POKER_REPO_REF=cursor/arcade-on-beta-11e5; curl -fsSL "https://raw.githubusercontent.com/Drewski241/dat-poker/cursor/arcade-on-beta-11e5/deploy/aws-ec2/up.sh" | bash'
 ```
 
-Or, if `/opt/dat-poker/deploy/aws-ec2/up.sh` already exists:
-
-```bash
-sudo bash -c 'export DAT_POKER_REPO_REF=cursor/fix-stampede-bigint-payout-6e1e; bash /opt/dat-poker/deploy/aws-ec2/up.sh'
-```
-
-After the first successful deploy, you can use:
-
-```bash
-sudo bash /opt/dat-poker/deploy/aws-ec2/pull-spirit-slots.sh
-```
-
-Wait for **`beta redeploy ok`** and the line **`Spirit Slots UI: open /slots`**.
+Wait for **`beta redeploy ok`**. Spirit Slots stays at `/slots`. The arcade waiting room is `/arcade`.
 
 Then open **https://datspiritpoker.com/slots** (or **/play** → click **✨ Spirit Slots** in the top nav).
 
