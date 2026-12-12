@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   MAX_TICKS,
   arcadeGameInfo,
@@ -7,6 +7,7 @@ import {
   isPackedFrame,
   mixSeeds,
   replay,
+  sampleTape,
   settleRuns,
   type ArcadeGameId,
 } from "@dat-poker/arcade";
@@ -53,6 +54,8 @@ interface ArcadeMatch {
   outcomeHash: string | null;
   lobbyNote: string;
   createdAt: string;
+  housePlayerId: string | null;
+  houseSeed: string | null;
 }
 
 const matches = new Map<string, ArcadeMatch>();
@@ -141,6 +144,7 @@ export function viewMatch(match: ArcadeMatch) {
     courseSeed: match.courseSeed,
     tapeASubmitted: Boolean(match.tapeA),
     tapeBSubmitted: Boolean(match.tapeB),
+    house: Boolean(match.housePlayerId),
     lobbyNote: match.lobbyNote,
   };
   if (status !== "settled") return summary;
@@ -165,6 +169,7 @@ export function viewMatch(match: ArcadeMatch) {
 }
 
 export function listArcadeMatches() {
+  advanceListedHouses();
   return order
     .map((id) => matches.get(id))
     .filter((match): match is ArcadeMatch => Boolean(match))
@@ -172,7 +177,9 @@ export function listArcadeMatches() {
 }
 
 export function getArcadeMatch(id: string) {
-  return viewMatch(requireMatch(id));
+  const match = requireMatch(id);
+  advanceHouse(match);
+  return viewMatch(match);
 }
 
 export function createArcadeMatch(body: {
@@ -216,84 +223,33 @@ export function createArcadeMatch(body: {
     outcomeHash: null,
     lobbyNote: LOBBY_NOTE,
     createdAt: new Date().toISOString(),
+    housePlayerId: null,
+    houseSeed: null,
   };
   remember(match);
   return viewMatch(match);
 }
 
-export function joinArcadeMatch(id: string, playerIdRaw: unknown) {
-  const match = requireMatch(id);
-  const playerId = cleanName(playerIdRaw);
-  if (match.playerB && match.playerB !== playerId && playerId !== match.playerA) {
-    throw new ArcadeRouteError("This match already has two players", 409);
-  }
-  if (playerId === match.playerA) return viewMatch(match);
-  if (match.playerB === playerId) return viewMatch(match);
-  if (match.courseSeed != null) throw new ArcadeRouteError("This match already locked its course", 409);
-  match.playerB = playerId;
-  return viewMatch(match);
+function houseSeatName(playerA: string): string {
+  return playerA === "House" ? "House Bot" : "House";
 }
 
-export function commitArcadeSeed(id: string, playerIdRaw: unknown, commitRaw: unknown) {
-  const match = requireMatch(id);
-  const playerId = cleanName(playerIdRaw);
-  const side = sideOf(match, playerId);
-  if (typeof commitRaw !== "string" || !/^[0-9a-f]{64}$/.test(commitRaw)) {
-    throw new ArcadeRouteError("Commit must be a 64-character sha256 hex", 400);
+function assertHumanSeat(match: ArcadeMatch, playerId: string): void {
+  if (match.housePlayerId && playerId === match.housePlayerId) {
+    throw new ArcadeRouteError("The house plays that seat", 403);
   }
-  const current = side === "A" ? match.commitA : match.commitB;
-  if (current && current !== commitRaw) throw new ArcadeRouteError("Seed commit already locked", 409);
-  if (side === "A") match.commitA = commitRaw;
-  else match.commitB = commitRaw;
-  return viewMatch(match);
 }
 
-export function revealArcadeSeed(id: string, playerIdRaw: unknown, seedRaw: unknown) {
-  const match = requireMatch(id);
-  const playerId = cleanName(playerIdRaw);
-  const side = sideOf(match, playerId);
-  if (!match.commitA || !match.commitB) {
-    throw new ArcadeRouteError("Both players commit a seed before either reveal", 400);
-  }
-  const seed = cleanSeed(seedRaw);
-  const commit = side === "A" ? match.commitA : match.commitB;
-  if (commitSeed(seed) !== commit) throw new ArcadeRouteError("Reveal does not match the commit", 400);
-  if (side === "A") match.seedA = seed;
-  else match.seedB = seed;
-  if (match.seedA && match.seedB && match.courseSeed == null) {
-    match.courseSeed = mixSeeds(match.seedA, match.seedB);
-  }
-  return viewMatch(match);
-}
-
-export function submitArcadeTape(id: string, playerIdRaw: unknown, tapeRaw: unknown) {
-  const match = requireMatch(id);
-  if (match.courseSeed == null || !match.playerB) {
-    throw new ArcadeRouteError("The course is not locked yet", 400);
-  }
-  if (match.outcomeHash) throw new ArcadeRouteError("This match is already settled", 409);
-  const playerId = cleanName(playerIdRaw);
-  const side = sideOf(match, playerId);
-  if (!Array.isArray(tapeRaw) || tapeRaw.length < 1 || tapeRaw.length > MAX_TICKS || !tapeRaw.every(isPackedFrame)) {
-    throw new ArcadeRouteError(`Tape must be 1–${MAX_TICKS} packed frames`, 400);
-  }
-  const existing = side === "A" ? match.tapeA : match.tapeB;
-  if (!existing) {
-    const tape = tapeRaw.slice();
-    const outcome = replay(match.gameId, match.courseSeed, tape);
-    if (side === "A") {
-      match.tapeA = tape;
-      match.scoreA = outcome.score;
-      match.ticksA = outcome.ticks;
-      match.finishedA = outcome.finished;
-    } else {
-      match.tapeB = tape;
-      match.scoreB = outcome.score;
-      match.ticksB = outcome.ticks;
-      match.finishedB = outcome.finished;
-    }
-  }
-  if (match.tapeA && match.tapeB && match.outcomeHash == null && match.scoreA != null && match.scoreB != null && match.playerB) {
+function settleIfReady(match: ArcadeMatch): void {
+  if (
+    match.tapeA &&
+    match.tapeB &&
+    match.outcomeHash == null &&
+    match.scoreA != null &&
+    match.scoreB != null &&
+    match.playerB &&
+    match.courseSeed != null
+  ) {
     const settlement = settleRuns({
       gameId: match.gameId,
       courseSeed: match.courseSeed,
@@ -322,6 +278,137 @@ export function submitArcadeTape(id: string, playerIdRaw: unknown, tapeRaw: unkn
     match.payoutB = settlement.payoutB.toString();
     match.outcomeHash = settlement.outcomeHash;
   }
+}
+
+function recordTape(match: ArcadeMatch, side: "A" | "B", tape: number[]): void {
+  if (match.courseSeed == null) return;
+  const existing = side === "A" ? match.tapeA : match.tapeB;
+  if (existing) return;
+  const outcome = replay(match.gameId, match.courseSeed, tape);
+  if (side === "A") {
+    match.tapeA = tape.slice();
+    match.scoreA = outcome.score;
+    match.ticksA = outcome.ticks;
+    match.finishedA = outcome.finished;
+  } else {
+    match.tapeB = tape.slice();
+    match.scoreB = outcome.score;
+    match.ticksB = outcome.ticks;
+    match.finishedB = outcome.finished;
+  }
+  settleIfReady(match);
+}
+
+function advanceHouse(match: ArcadeMatch): void {
+  if (!match.housePlayerId || match.outcomeHash) return;
+  const side = match.housePlayerId === match.playerA ? "A" : "B";
+  const committed = side === "A" ? match.commitA : match.commitB;
+  if (!committed) {
+    const seed = randomBytes(16).toString("hex");
+    match.houseSeed = seed;
+    const commit = commitSeed(seed);
+    if (side === "A") match.commitA = commit;
+    else match.commitB = commit;
+  }
+  const revealed = side === "A" ? match.seedA : match.seedB;
+  if (match.commitA && match.commitB && !revealed && match.houseSeed) {
+    if (commitSeed(match.houseSeed) !== (side === "A" ? match.commitA : match.commitB)) return;
+    if (side === "A") match.seedA = match.houseSeed;
+    else match.seedB = match.houseSeed;
+    if (match.seedA && match.seedB && match.courseSeed == null) {
+      match.courseSeed = mixSeeds(match.seedA, match.seedB);
+    }
+  }
+  const taped = side === "A" ? match.tapeA : match.tapeB;
+  if (match.courseSeed != null && match.playerB && !taped) {
+    recordTape(match, side, sampleTape(match.gameId, match.courseSeed, "skilled"));
+  }
+}
+
+function advanceListedHouses(): void {
+  for (const match of matches.values()) advanceHouse(match);
+}
+
+export function callArcadeHouse(id: string) {
+  const match = requireMatch(id);
+  if (match.outcomeHash) throw new ArcadeRouteError("This match is already settled", 409);
+  if (match.courseSeed != null) throw new ArcadeRouteError("This match already locked its course", 409);
+  if (match.playerB && match.housePlayerId !== match.playerB) {
+    throw new ArcadeRouteError("This match already has two players", 409);
+  }
+  if (!match.housePlayerId) {
+    const name = houseSeatName(match.playerA);
+    if (!match.playerB) match.playerB = name;
+    if (match.playerB !== name) throw new ArcadeRouteError("This match already has two players", 409);
+    match.housePlayerId = name;
+  }
+  advanceHouse(match);
+  return viewMatch(match);
+}
+
+export function joinArcadeMatch(id: string, playerIdRaw: unknown) {
+  const match = requireMatch(id);
+  const playerId = cleanName(playerIdRaw);
+  assertHumanSeat(match, playerId);
+  if (match.playerB && match.playerB !== playerId && playerId !== match.playerA) {
+    throw new ArcadeRouteError("This match already has two players", 409);
+  }
+  if (playerId === match.playerA) return viewMatch(match);
+  if (match.playerB === playerId) return viewMatch(match);
+  if (match.courseSeed != null) throw new ArcadeRouteError("This match already locked its course", 409);
+  match.playerB = playerId;
+  return viewMatch(match);
+}
+
+export function commitArcadeSeed(id: string, playerIdRaw: unknown, commitRaw: unknown) {
+  const match = requireMatch(id);
+  const playerId = cleanName(playerIdRaw);
+  assertHumanSeat(match, playerId);
+  const side = sideOf(match, playerId);
+  if (typeof commitRaw !== "string" || !/^[0-9a-f]{64}$/.test(commitRaw)) {
+    throw new ArcadeRouteError("Commit must be a 64-character sha256 hex", 400);
+  }
+  const current = side === "A" ? match.commitA : match.commitB;
+  if (current && current !== commitRaw) throw new ArcadeRouteError("Seed commit already locked", 409);
+  if (side === "A") match.commitA = commitRaw;
+  else match.commitB = commitRaw;
+  advanceHouse(match);
+  return viewMatch(match);
+}
+
+export function revealArcadeSeed(id: string, playerIdRaw: unknown, seedRaw: unknown) {
+  const match = requireMatch(id);
+  const playerId = cleanName(playerIdRaw);
+  assertHumanSeat(match, playerId);
+  const side = sideOf(match, playerId);
+  if (!match.commitA || !match.commitB) {
+    throw new ArcadeRouteError("Both players commit a seed before either reveal", 400);
+  }
+  const seed = cleanSeed(seedRaw);
+  const commit = side === "A" ? match.commitA : match.commitB;
+  if (commitSeed(seed) !== commit) throw new ArcadeRouteError("Reveal does not match the commit", 400);
+  if (side === "A") match.seedA = seed;
+  else match.seedB = seed;
+  if (match.seedA && match.seedB && match.courseSeed == null) {
+    match.courseSeed = mixSeeds(match.seedA, match.seedB);
+  }
+  advanceHouse(match);
+  return viewMatch(match);
+}
+
+export function submitArcadeTape(id: string, playerIdRaw: unknown, tapeRaw: unknown) {
+  const match = requireMatch(id);
+  if (match.courseSeed == null || !match.playerB) {
+    throw new ArcadeRouteError("The course is not locked yet", 400);
+  }
+  if (match.outcomeHash) throw new ArcadeRouteError("This match is already settled", 409);
+  const playerId = cleanName(playerIdRaw);
+  assertHumanSeat(match, playerId);
+  const side = sideOf(match, playerId);
+  if (!Array.isArray(tapeRaw) || tapeRaw.length < 1 || tapeRaw.length > MAX_TICKS || !tapeRaw.every(isPackedFrame)) {
+    throw new ArcadeRouteError(`Tape must be 1–${MAX_TICKS} packed frames`, 400);
+  }
+  recordTape(match, side, tapeRaw);
   return viewMatch(match);
 }
 

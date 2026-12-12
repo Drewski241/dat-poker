@@ -3,6 +3,7 @@ import { ARCADE_CATALOG } from "@dat-poker/arcade";
 import { CHIA_GAMING_UPSTREAM, type ChiaGamingClient } from "@dat-poker/chia-bridge";
 import {
   ArcadeRouteError,
+  callArcadeHouse,
   commitArcadeSeed,
   createArcadeMatch,
   getArcadeMatch,
@@ -62,6 +63,16 @@ export function registerArcadeRoutes(app: FastifyInstance, chia: ChiaGamingClien
       }
     },
   );
+
+  app.post<{ Params: { matchId: string } }>("/v1/arcade/matches/:matchId/house", async (req, reply) => {
+    try {
+      return callArcadeHouse(req.params.matchId);
+    } catch (error) {
+      const http = sendError(error);
+      if (http) return reply.status(http.statusCode).send(http.body);
+      throw error;
+    }
+  });
 
   app.post<{ Params: { matchId: string }; Body: { playerId?: string } }>(
     "/v1/arcade/matches/:matchId/join",

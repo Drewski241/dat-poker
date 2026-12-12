@@ -168,6 +168,20 @@ export function ArcadeHub() {
               setError((err as Error).message);
             }
           }}
+          onCallHouse={async (match) => {
+            const seated = name.trim();
+            if (seated !== match.playerA) {
+              setError("Call the house from the seat you opened.");
+              return;
+            }
+            setError(null);
+            try {
+              await api.callArcadeHouse(match.id);
+              setRoom({ matchId: match.id, mode: "remote", localIds: [seated] });
+            } catch (err) {
+              setError((err as Error).message);
+            }
+          }}
         />
       )}
     </div>
@@ -181,6 +195,7 @@ function Board(props: {
   onName: (name: string) => void;
   onPick: (id: string) => void;
   onJoin: (match: ArcadeMatch) => void;
+  onCallHouse: (match: ArcadeMatch) => void;
 }) {
   const open = props.matches.filter((match) => match.status !== "settled" && !match.playerB);
   const settled = props.matches.filter((match) => match.status === "settled").slice(0, 6);
@@ -200,7 +215,9 @@ function Board(props: {
             }}
           />
         </label>
-        {open.length === 0 && <p className="muted">Both chairs are empty. Pick a game and open a seat.</p>}
+        {open.length === 0 && (
+          <p className="muted">Both chairs are empty. Pick a game and open a seat, or play the house.</p>
+        )}
         {open.map((match) => {
           const mine = props.name.trim() === match.playerA;
           return (
@@ -221,6 +238,11 @@ function Board(props: {
                   </button>
                 </div>
               </div>
+              {mine && (
+                <button type="button" className="secondary" onClick={() => props.onCallHouse(match)}>
+                  Call the house
+                </button>
+              )}
             </div>
           );
         })}
@@ -279,14 +301,14 @@ function GameSetup(props: {
     setStake(next === "xch" ? "1000000000" : "1000");
   };
 
-  const start = async (mode: RoomMode) => {
+  const start = async (mode: RoomMode | "house") => {
     setBusy(true);
     props.onError(null);
     try {
       const seated = props.name.trim();
       if (mode !== "sample" && !seated) throw new Error("Put your name in before you sit.");
       localStorage.setItem("dat-arcade-name", seated);
-      const playerB = mode === "remote" ? undefined : mode === "sample" ? "Idle" : rival.trim();
+      const playerB = mode === "remote" || mode === "house" ? undefined : mode === "sample" ? "Idle" : rival.trim();
       const playerA = mode === "sample" ? "Skilled" : seated;
       const match = await api.createArcadeMatch({
         gameId: props.game.id,
@@ -295,8 +317,9 @@ function GameSetup(props: {
         playerA,
         playerB,
       });
-      const localIds = mode === "remote" ? [playerA] : [playerA, playerB ?? "Bram"];
-      props.onStart({ matchId: match.id, mode, localIds });
+      if (mode === "house") await api.callArcadeHouse(match.id);
+      const localIds = mode === "remote" || mode === "house" ? [playerA] : [playerA, playerB ?? "Bram"];
+      props.onStart({ matchId: match.id, mode: mode === "house" ? "remote" : mode, localIds });
     } catch (err) {
       props.onError((err as Error).message);
     } finally {
@@ -353,7 +376,10 @@ function GameSetup(props: {
         ))}
       </div>
       <div className="row">
-        <button type="button" disabled={busy} onClick={() => void start("remote")}>
+        <button type="button" disabled={busy} onClick={() => void start("house")}>
+          Play the house
+        </button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => void start("remote")}>
           Sit in the waiting room
         </button>
         <button type="button" className="secondary" disabled={busy} onClick={() => void start("hotseat")}>
@@ -363,6 +389,10 @@ function GameSetup(props: {
           Settle a sample duel
         </button>
       </div>
+      <p className="muted small">
+        The house takes the open chair and plays a skilled run, so you can test a match alone. The hub still records the
+        stake and does not move DAT or XCH.
+      </p>
     </section>
   );
 }
@@ -432,7 +462,12 @@ function MatchRoom(props: {
         return "play";
       });
     } catch (err) {
-      setError((err as Error).message);
+      const message = (err as Error).message;
+      if (message === "Match not found") {
+        props.onExit();
+        return;
+      }
+      setError(message);
     } finally {
       busy.current = false;
     }

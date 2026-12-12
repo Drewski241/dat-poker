@@ -58,6 +58,7 @@ export interface ArcadeMatch {
   courseSeed: number | null;
   tapeASubmitted: boolean;
   tapeBSubmitted: boolean;
+  house?: boolean;
   lobbyNote: string;
   scoreA?: number;
   scoreB?: number;
@@ -83,6 +84,8 @@ export const api = {
     playerA: string;
     playerB?: string;
   }) => request<ArcadeMatch>("/v1/arcade/matches", { method: "POST", body: JSON.stringify(body) }),
+  callArcadeHouse: (matchId: string) =>
+    request<ArcadeMatch>(`/v1/arcade/matches/${matchId}/house`, { method: "POST", body: "{}" }),
   joinArcadeMatch: (matchId: string, playerId: string) =>
     request<ArcadeMatch>(`/v1/arcade/matches/${matchId}/join`, {
       method: "POST",

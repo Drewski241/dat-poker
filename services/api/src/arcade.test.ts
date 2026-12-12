@@ -132,6 +132,65 @@ describe("arcade hub", () => {
     expect(rejected.statusCode).toBe(400);
   });
 
+  it("seats the house in the open chair and plays its tape after the course locks", async () => {
+    const created = await app.inject({
+      method: "POST",
+      url: "/v1/arcade/matches",
+      payload: { gameId: "night-hunt", stakeMojos: "0", asset: "dat", playerA: "Ada" },
+    });
+    const match = created.json() as { id: string };
+    const called = await app.inject({ method: "POST", url: `/v1/arcade/matches/${match.id}/house` });
+    expect(called.statusCode).toBe(200);
+    expect(called.json().playerB).toBe("House");
+    expect(called.json().house).toBe(true);
+    expect(called.json().commitB).toBe(true);
+    expect(called.json().courseSeed).toBeNull();
+
+    const blocked = await app.inject({
+      method: "POST",
+      url: `/v1/arcade/matches/${match.id}/commit`,
+      payload: { playerId: "House", commit: "ab".repeat(32) },
+    });
+    expect(blocked.statusCode).toBe(403);
+
+    const seedA = "12".repeat(16);
+    await app.inject({
+      method: "POST",
+      url: `/v1/arcade/matches/${match.id}/commit`,
+      payload: { playerId: "Ada", commit: commitSeed(seedA) },
+    });
+    const revealed = await app.inject({
+      method: "POST",
+      url: `/v1/arcade/matches/${match.id}/reveal`,
+      payload: { playerId: "Ada", seed: seedA },
+    });
+    expect(revealed.statusCode).toBe(200);
+    const locked = revealed.json() as { courseSeed: number; tapeBSubmitted: boolean; scoreB?: number };
+    expect(typeof locked.courseSeed).toBe("number");
+    expect(locked.tapeBSubmitted).toBe(true);
+    expect(locked.scoreB).toBeUndefined();
+
+    const tapeA = sampleTape("night-hunt", locked.courseSeed, "idle");
+    const settled = await app.inject({
+      method: "POST",
+      url: `/v1/arcade/matches/${match.id}/tape`,
+      payload: { playerId: "Ada", tape: tapeA },
+    });
+    expect(settled.statusCode).toBe(200);
+    const body = settled.json() as { status: string; playerB: string; winnerId: string | null; outcomeHash: string };
+    expect(body.status).toBe("settled");
+    expect(body.playerB).toBe("House");
+    expect(body.outcomeHash).toHaveLength(64);
+
+    const taken = await app.inject({
+      method: "POST",
+      url: "/v1/arcade/matches",
+      payload: { gameId: "cloud-run", stakeMojos: "0", asset: "dat", playerA: "Ada", playerB: "Bram" },
+    });
+    const full = await app.inject({ method: "POST", url: `/v1/arcade/matches/${taken.json().id}/house` });
+    expect(full.statusCode).toBe(409);
+  });
+
   it("describes the upstream chia-gaming beta on the hub", async () => {
     const res = await app.inject({ method: "GET", url: "/v1/arcade/hub" });
     expect(res.statusCode).toBe(200);
