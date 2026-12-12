@@ -26,11 +26,32 @@ function randomSeed(): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function ensureSeed(store: Record<string, string>, playerId: string): string {
-  const existing = store[playerId];
-  if (existing) return existing;
+type Room = { matchId: string; mode: RoomMode; localIds: string[] };
+
+const ROOM_KEY = "dat-arcade-room";
+
+function loadRoom(): Room | null {
+  try {
+    const raw = sessionStorage.getItem(ROOM_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Room;
+    if (!parsed.matchId || !parsed.mode || !Array.isArray(parsed.localIds)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function ensureSeed(store: Record<string, string>, matchId: string, playerId: string): string {
+  const key = `dat-arcade-seed:${matchId}:${playerId}`;
+  const existing = store[playerId] ?? sessionStorage.getItem(key);
+  if (existing) {
+    store[playerId] = existing;
+    return existing;
+  }
   const seed = randomSeed();
   store[playerId] = seed;
+  sessionStorage.setItem(key, seed);
   return seed;
 }
 
@@ -39,7 +60,7 @@ export function ArcadeHub() {
   const [matches, setMatches] = useState<ArcadeMatch[]>([]);
   const [offline, setOffline] = useState(false);
   const [gameId, setGameId] = useState<string | null>(null);
-  const [room, setRoom] = useState<{ matchId: string; mode: RoomMode; localIds: string[] } | null>(null);
+  const [room, setRoom] = useState<Room | null>(() => loadRoom());
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(() => localStorage.getItem("dat-arcade-name") ?? "");
 
@@ -53,6 +74,11 @@ export function ArcadeHub() {
       setOffline(true);
     }
   }, []);
+
+  useEffect(() => {
+    if (room) sessionStorage.setItem(ROOM_KEY, JSON.stringify(room));
+    else sessionStorage.removeItem(ROOM_KEY);
+  }, [room]);
 
   useEffect(() => {
     void refresh();
@@ -366,16 +392,16 @@ function MatchRoom(props: {
         const mineCommit = me === current.playerA ? current.commitA : current.commitB;
         const mineReveal = me === current.playerA ? current.revealedA : current.revealedB;
         if (!mineCommit) {
-          const seed = ensureSeed(seeds.current, me);
+          const seed = ensureSeed(seeds.current, props.matchId, me);
           current = await api.commitArcadeSeed(props.matchId, me, commitSeed(seed));
         }
         if (current.commitA && current.commitB && !mineReveal) {
-          const seed = ensureSeed(seeds.current, me);
+          const seed = ensureSeed(seeds.current, props.matchId, me);
           current = await api.revealArcadeSeed(props.matchId, me, seed);
         }
       } else if (current.courseSeed == null && current.playerB) {
-        const seedA = ensureSeed(seeds.current, props.localIds[0] ?? "");
-        const seedB = ensureSeed(seeds.current, props.localIds[1] ?? "");
+        const seedA = ensureSeed(seeds.current, props.matchId, props.localIds[0] ?? "");
+        const seedB = ensureSeed(seeds.current, props.matchId, props.localIds[1] ?? "");
         await api.commitArcadeSeed(props.matchId, props.localIds[0] ?? "", commitSeed(seedA));
         await api.commitArcadeSeed(props.matchId, props.localIds[1] ?? "", commitSeed(seedB));
         await api.revealArcadeSeed(props.matchId, props.localIds[0] ?? "", seedA);
