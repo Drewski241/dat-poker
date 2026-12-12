@@ -12,6 +12,7 @@
     "test": "vitest run --config vitest.config.ts"
   },
   "dependencies": {
+    "@dat-poker/arcade": "workspace:*",
     "@dat-poker/game-engine": "workspace:*",
     "@dat-poker/shared": "workspace:*",
     "@dat-poker/slot-engine": "workspace:*",

@@ -28,6 +28,9 @@ export function SiteNav({
       <a href={pageToPath("casino")} className={page === "casino" ? "active" : ""} onClick={go("casino")}>
         Casino
       </a>
+      <a href={pageToPath("arcade")} className={page === "arcade" ? "active" : ""} onClick={go("arcade")}>
+        Arcade
+      </a>
       <a href={pageToPath("feedback")} className={page === "feedback" ? "active" : ""} onClick={go("feedback")}>
         Feedback
       </a>

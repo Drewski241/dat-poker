@@ -18,6 +18,23 @@ export class ChiaGamingClient {
     return this.config.gameUrl.replace(/\/$/, "");
   }
 
+  get hubBaseUrl(): string {
+    return (this.config.hubUrl ?? this.config.lobbyUrl).replace(/\/$/, "");
+  }
+
+  /** Reachability of the configured chia-gaming hub. A 200 from `/` or `/health` counts. */
+  async pingHub(): Promise<boolean> {
+    for (const path of ["/", "/health"]) {
+      try {
+        const res = await fetch(`${this.hubBaseUrl}${path}`, { signal: AbortSignal.timeout(800) });
+        if (res.ok) return true;
+      } catch {
+        /* try the other path */
+      }
+    }
+    return false;
+  }
+
   /** Health check against lobby service. */
   async pingLobby(): Promise<boolean> {
     try {

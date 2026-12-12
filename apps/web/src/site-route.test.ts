@@ -12,6 +12,12 @@ describe("pathToPage", () => {
     expect(pathToPage("/casino/")).toBe("casino");
   });
 
+  it("maps /arcade to the waiting room", () => {
+    expect(pathToPage("/arcade")).toBe("arcade");
+    expect(pathToPage("/arcade/")).toBe("arcade");
+    expect(pageToPath("arcade")).toBe("/arcade");
+  });
+
   it("maps /play to the table UI", () => {
     expect(pathToPage("/play")).toBe("play");
     expect(pathToPage("/play/")).toBe("play");
@@ -52,6 +58,7 @@ describe("testerSiteUrls", () => {
       play: "https://54-12-34-56.sslip.io/play",
       slots: "https://54-12-34-56.sslip.io/slots",
       casino: "https://54-12-34-56.sslip.io/casino",
+      arcade: "https://54-12-34-56.sslip.io/arcade",
       feedback: "https://54-12-34-56.sslip.io/feedback",
     });
   });
