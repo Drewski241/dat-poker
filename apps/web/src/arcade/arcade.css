@@ -1,0 +1,117 @@
+.arcade-app {
+  max-width: 68rem;
+}
+
+.arcade-app h1 {
+  margin-bottom: 0.25rem;
+}
+
+.arcade-app .tagline {
+  margin-top: 0;
+  color: var(--muted);
+}
+
+.game-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem;
+}
+
+button.game-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  text-align: left;
+  background: #121a24;
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 4px solid var(--accent);
+  border-radius: 10px;
+  padding: 0.9rem;
+}
+
+button.game-card span {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
+.seat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.seat-row p {
+  margin: 0;
+}
+
+.chairs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.chairs-compact {
+  min-width: 16rem;
+  flex: 1 1 16rem;
+  margin-top: 0;
+}
+
+.chair {
+  border: 1px dashed #3d4d63;
+  border-radius: 10px;
+  padding: 0.75rem;
+  min-height: 4.25rem;
+}
+
+.chair.filled {
+  border-style: solid;
+  border-color: var(--accent);
+}
+
+.chair span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.6rem 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.field input {
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid #2d3a4f;
+  background: #0f1419;
+  color: var(--text);
+  font: inherit;
+}
+
+canvas.stage {
+  width: 100%;
+  max-width: 960px;
+  height: auto;
+  image-rendering: pixelated;
+  background: #000;
+  border-radius: 12px;
+  display: block;
+}
+
+.stage-wrap {
+  margin-top: 0.75rem;
+}

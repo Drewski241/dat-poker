@@ -3,7 +3,7 @@
 # Phone / Session Manager: run short commands in docs/BETA.md § "Update from your phone".
 set -euxo pipefail
 
-REF="${DAT_POKER_REPO_REF:-cursor/beta-casino-games-750d}"
+REF="${DAT_POKER_REPO_REF:-cursor/arcade-on-beta-11e5}"
 ROOT="${INSTALL_ROOT:-/opt/dat-poker}"
 GITHUB_RAW="https://raw.githubusercontent.com/Drewski241/dat-poker"
 
@@ -15,6 +15,15 @@ if [[ ! -d "$ROOT/.git" ]]; then
 fi
 
 cd "$ROOT"
+KEEP_DIR="$(mktemp -d /var/tmp/dat-poker-keep.XXXXXX)"
+if [[ -d "$ROOT/data" ]]; then
+  cp -a "$ROOT/data" "$KEEP_DIR/data"
+fi
+if [[ -f "$ROOT/.env" ]]; then
+  cp -a "$ROOT/.env" "$KEEP_DIR/env"
+fi
+export DAT_POKER_KEEP_DIR="$KEEP_DIR"
+
 git fetch --depth 1 origin "$REF"
 git checkout -f FETCH_HEAD
 
