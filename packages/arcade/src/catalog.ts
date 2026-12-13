@@ -2,6 +2,30 @@ import type { ArcadeGameInfo } from "./types.js";
 
 export const ARCADE_CATALOG: readonly ArcadeGameInfo[] = [
   {
+    id: "volt-rail",
+    title: "Volt Rail",
+    blurb: "A neon hover-bike. Thread the open lane, grab the sparks, and don't kiss the rails.",
+    how: "The bike moves itself. Sparks score. A rail hit docks you. The cleaner, richer run wins.",
+    controls: "Up and down change lanes. Space or J boosts.",
+    palette: { sky: "#07081a", accent: "#3dfff2", player: "#f4f7ff", wash: "#ff2bd6" },
+  },
+  {
+    id: "nova-break",
+    title: "Nova Break",
+    blurb: "A glass fighter in a live starfield. Break the crystals. Slip the comets.",
+    how: "Shots only score on crystals. A comet clips your shield. Clear the field for a time bonus.",
+    controls: "Arrows or WASD to fly. Space or J fires.",
+    palette: { sky: "#05060f", accent: "#8eb4ff", player: "#e8f6ff", wash: "#ffb703" },
+  },
+  {
+    id: "ember-run",
+    title: "Ember Run",
+    blurb: "Sprint the lava shelves at dusk. Pocket the cinders. Make the last arch.",
+    how: "Same shelves for both players. Cinders, distance, and a clean finish decide it.",
+    controls: "Arrows or A/D to run. Space or J to jump.",
+    palette: { sky: "#2a0d12", accent: "#ffb020", player: "#ffe7c2", wash: "#ff4d1c" },
+  },
+  {
     id: "pool-deck",
     title: "Pool Deck Derby",
     blurb: "Race the wet deck. Jump the pools, slip past the chairs, hit the far cabana.",

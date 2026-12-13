@@ -332,12 +332,132 @@ function tideJump(seed: number): SimState {
   });
 }
 
+function voltRail(seed: number): SimState {
+  const rng = mulberry32(seed);
+  const lanes = [44, 78, 112];
+  const bodies: Body[] = [];
+  let id = 1;
+  let x = 220;
+  while (x < 2500) {
+    x += ri(rng, 160, 220);
+    const lane = rng() < 0.62 ? 1 : ri(rng, 0, 2);
+    bodies.push(body({ id: id++, kind: "barrier", x, y: lanes[lane] ?? 78, w: 46, h: 22 }));
+    const open = (lane + 1 + (rng() < 0.5 ? 0 : 1)) % 3;
+    bodies.push(
+      body({
+        id: id++,
+        kind: "spark",
+        x: x + ri(rng, 56, 90),
+        y: (lanes[open] ?? 78) + 4,
+        w: 12,
+        h: 12,
+      }),
+    );
+  }
+  bodies.push(body({ id: id++, kind: "finish", x: 2680, y: 36, w: 18, h: 100 }));
+  return base("volt-rail", {
+    x: 40,
+    y: 78,
+    w: 26,
+    h: 16,
+    bodies,
+    worldW: 2760,
+    worldH: 180,
+    cam: "scroll",
+    meter: 100,
+  });
+}
+
+function novaBreak(seed: number): SimState {
+  const rng = mulberry32(seed);
+  const bodies: Body[] = [];
+  let id = 1;
+  for (let i = 0; i < 6; i++) {
+    bodies.push(
+      body({
+        id: id++,
+        kind: "crystal",
+        x: ri(rng, 70, 280),
+        y: ri(rng, 16, 140),
+        w: 14,
+        h: 14,
+        vx: rng() < 0.5 ? 0.55 : -0.55,
+        vy: rng() < 0.5 ? 0.4 : -0.4,
+      }),
+    );
+  }
+  for (let i = 0; i < 3; i++) {
+    bodies.push(
+      body({
+        id: id++,
+        kind: "comet",
+        x: ri(rng, 40, 260),
+        y: ri(rng, 12, 140),
+        w: 18,
+        h: 18,
+        vx: rng() < 0.5 ? 1.15 : -1.15,
+        vy: rng() < 0.5 ? 0.85 : -0.85,
+      }),
+    );
+  }
+  return base("nova-break", {
+    x: 24,
+    y: 80,
+    w: 16,
+    h: 12,
+    bodies,
+    worldW: 320,
+    worldH: 180,
+    cam: "arena",
+    meter: 100,
+    facing: 1,
+  });
+}
+
+function emberRun(seed: number): SimState {
+  const rng = mulberry32(seed);
+  const bodies: Body[] = [];
+  let id = 1;
+  let x = 0;
+  let y = 140;
+  bodies.push(body({ id: id++, kind: "ledge", x, y, w: 180, h: 16 }));
+  x = 180;
+  while (x < 1700) {
+    x += ri(rng, 40, 48);
+    y = clamp(y + ri(rng, -16, 12), 96, 146);
+    const w = ri(rng, 110, 160);
+    bodies.push(body({ id: id++, kind: "ledge", x, y, w, h: 16 }));
+    if (rng() < 0.75) {
+      bodies.push(body({ id: id++, kind: "cinder", x: x + ri(rng, 18, Math.max(20, w - 28)), y: y - 18, w: 10, h: 10 }));
+    }
+    x += w;
+  }
+  const last = bodies.filter((item) => item.kind === "ledge").at(-1);
+  bodies.push(body({ id: id++, kind: "finish", x: (last?.x ?? x) + (last?.w ?? 0) - 8, y: (last?.y ?? 140) - 36, w: 16, h: 36 }));
+  return base("ember-run", {
+    x: 16,
+    y: 140 - 20,
+    w: 14,
+    h: 20,
+    bodies,
+    worldW: x + 80,
+    worldH: 180,
+    cam: "scroll",
+  });
+}
+
 export function createMatch(gameId: string, seed: number): SimState {
   if (!isArcadeGameId(gameId) || !Number.isFinite(seed)) {
     throw new Error(`Unknown arcade game: ${gameId}`);
   }
   const safeSeed = seed >>> 0;
   switch (gameId) {
+    case "volt-rail":
+      return voltRail(safeSeed);
+    case "nova-break":
+      return novaBreak(safeSeed);
+    case "ember-run":
+      return emberRun(safeSeed);
     case "pool-deck":
       return poolDeck(safeSeed);
     case "night-hunt":
@@ -608,9 +728,132 @@ function stepMeteor(state: SimState, input: InputFrame): SimState {
   return n;
 }
 
+function stepVolt(state: SimState, input: InputFrame): SimState {
+  const n = cloneState(state);
+  n.tick += 1;
+  n.vx = 3.15 + (input.action ? 1.45 : 0) + Math.max(0, input.x) * 0.3;
+  n.y = clamp(n.y + input.y * 2.35, 36, 132);
+  n.x += n.vx;
+  if (n.cooldown > 0) n.cooldown -= 1;
+  for (const item of n.bodies) {
+    if (item.kind !== "barrier" || n.cooldown > 0 || !overlap(n, item)) continue;
+    n.score -= 160;
+    n.meter = Math.max(0, n.meter - 26);
+    n.cooldown = 22;
+  }
+  takePickup(n, { spark: 110 });
+  reachFinish(n);
+  return n;
+}
+
+function stepNova(state: SimState, input: InputFrame): SimState {
+  const n = cloneState(state);
+  n.tick += 1;
+  n.vx = clamp(n.vx * 0.72 + input.x * 1.05, -2.7, 2.7);
+  n.vy = clamp(n.vy * 0.72 + input.y * 1.05, -2.7, 2.7);
+  if (input.x !== 0) n.facing = input.x > 0 ? 1 : -1;
+  n.x = clamp(n.x + n.vx, 2, n.worldW - n.w - 2);
+  n.y = clamp(n.y + n.vy, 2, n.worldH - n.h - 2);
+  if (n.cooldown > 0) n.cooldown -= 1;
+  if (input.action && n.cooldown === 0) {
+    n.bodies.push(
+      body({
+        id: 10000 + n.tick,
+        kind: "bolt",
+        x: n.facing > 0 ? n.x + n.w : n.x - 12,
+        y: n.y + n.h / 2 - 2,
+        w: 12,
+        h: 4,
+        vx: n.facing * 7.2,
+        vy: 0,
+      }),
+    );
+    n.cooldown = 7;
+  }
+  for (const item of n.bodies) {
+    if (item.flag) continue;
+    if (item.kind === "crystal" || item.kind === "comet") bounce(item, n.worldW, n.worldH);
+    if (item.kind === "bolt") {
+      item.x += item.vx;
+      if (item.x < -16 || item.x > n.worldW + 8) item.flag = 1;
+    }
+  }
+  for (const bolt of n.bodies) {
+    if (bolt.kind !== "bolt" || bolt.flag) continue;
+    for (const crystal of n.bodies) {
+      if (crystal.kind !== "crystal" || crystal.flag || !overlap(bolt, crystal)) continue;
+      bolt.flag = 1;
+      crystal.flag = 1;
+      n.score += 140;
+    }
+  }
+  if (n.cooldown === 0) {
+    for (const item of n.bodies) {
+      if (item.kind !== "comet" || !overlap(n, item)) continue;
+      n.score -= 70;
+      n.meter = Math.max(0, n.meter - 22);
+      n.cooldown = 16;
+      break;
+    }
+  }
+  const crystalsLeft = n.bodies.some((item) => item.kind === "crystal" && item.flag === 0);
+  if (!crystalsLeft) {
+    n.finished = true;
+    n.score += MAX_TICKS - n.tick;
+  } else if (n.tick >= MAX_TICKS) {
+    n.finished = true;
+  }
+  return n;
+}
+
+function stepEmber(state: SimState, input: InputFrame): SimState {
+  const n = cloneState(state);
+  n.tick += 1;
+  const accel = 0.42;
+  const maxVx = 3.55;
+  n.vx = clamp(n.vx + input.x * accel, -maxVx, maxVx);
+  if (input.x === 0) n.vx *= 0.78;
+  if (input.x !== 0) n.facing = input.x > 0 ? 1 : -1;
+  n.vy += 0.4;
+  if (input.action && n.grounded) {
+    n.vy = -7.35;
+    n.grounded = false;
+  }
+  n.x += n.vx;
+  n.y += n.vy;
+  if (n.x < 0) n.x = 0;
+  const prevFeet = n.y + n.h - n.vy;
+  const feet = n.y + n.h;
+  n.grounded = false;
+  if (n.vy >= 0) {
+    let landed: Body | null = null;
+    for (const item of n.bodies) {
+      if (item.kind !== "ledge") continue;
+      const horiz = n.x + n.w > item.x + 1 && n.x < item.x + item.w - 1;
+      if (!horiz) continue;
+      if (prevFeet <= item.y + 1 && feet >= item.y - 0.5 && (!landed || item.y < landed.y)) landed = item;
+    }
+    if (landed) {
+      n.y = landed.y - n.h;
+      n.vy = 0;
+      n.grounded = true;
+    }
+  }
+  takePickup(n, { cinder: 45 });
+  reachFinish(n);
+  if (!n.finished && n.y > 172) n.failed = true;
+  return n;
+}
+
 export function stepMatch(state: SimState, input: InputFrame): SimState {
   if (state.finished || state.failed) return state;
   switch (state.gameId) {
+    case "volt-rail":
+      return stepVolt(state, input);
+    case "nova-break":
+      return stepNova(state, input);
+    case "ember-run":
+      return stepEmber(state, input);
     case "pool-deck":
       return stepPlatformer(state, input, 176, true);
     case "rooftop-dash":
@@ -634,6 +877,12 @@ export function scoreOf(state: SimState): number {
   const progress = Math.max(0, Math.floor(state.x));
   const timeBonus = MAX_TICKS - state.tick;
   switch (state.gameId) {
+    case "volt-rail":
+      return (state.finished ? 7000 + timeBonus : Math.max(0, progress - 40)) + state.score;
+    case "nova-break":
+      return state.score;
+    case "ember-run":
+      return (state.finished ? 5000 + timeBonus : Math.max(0, progress - 16)) + state.score;
     case "pool-deck":
     case "rooftop-dash":
       return (state.finished ? 5000 + timeBonus : progress) + state.score;

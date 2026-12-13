@@ -198,6 +198,6 @@ describe("arcade hub", () => {
     expect(body.upstream.release).toBe("0.4.0-beta.3");
     expect(body.upstream.stage).toBe("early-beta");
     expect(body.upstream.productionGames).toEqual(["calpoker", "spacepoker", "krunk"]);
-    expect(body.games).toHaveLength(8);
+    expect(body.games).toHaveLength(11);
   });
 });

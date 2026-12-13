@@ -39,7 +39,7 @@ describe("course seeds", () => {
 });
 
 describe("arcade games", () => {
-  it("lists eight mini games", () => {
+  it("lists the showcase runs and the mini games", () => {
     expect(ARCADE_CATALOG.map((game) => game.id)).toEqual([...ARCADE_GAME_IDS]);
   });
 

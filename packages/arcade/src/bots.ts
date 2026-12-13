@@ -31,7 +31,7 @@ function jumpAtEdge(state: SimState, leadPx: number): InputFrame {
   const feet = state.y + state.h;
   const platforms = state.bodies.filter(
     (item) =>
-      (item.kind === "deck" || item.kind === "roof" || item.kind === "post") &&
+      (item.kind === "deck" || item.kind === "roof" || item.kind === "post" || item.kind === "ledge") &&
       state.x + state.w > item.x + 2 &&
       state.x < item.x + item.w - 2 &&
       Math.abs(feet - item.y) < 10,
@@ -45,8 +45,67 @@ function jumpAtEdge(state: SimState, leadPx: number): InputFrame {
   return { x: 1, y: 0, action };
 }
 
+const VOLT_LANES = [44, 78, 112];
+
+function nearestLane(y: number): number {
+  let best = VOLT_LANES[0] ?? 78;
+  let bestD = Infinity;
+  for (const lane of VOLT_LANES) {
+    const d = Math.abs(lane - y);
+    if (d < bestD) {
+      bestD = d;
+      best = lane;
+    }
+  }
+  return best;
+}
+
+function steerVolt(state: SimState): InputFrame {
+  const lane = nearestLane(state.y);
+  const ahead = state.bodies.filter(
+    (item) => item.kind === "barrier" && item.x > state.x - 8 && item.x < state.x + 150,
+  );
+  const blocked = ahead.some((item) => Math.abs(item.y - lane) < 18);
+  let target = lane;
+  if (blocked) {
+    const open = VOLT_LANES.find(
+      (candidate) => !ahead.some((item) => Math.abs(item.y - candidate) < 18),
+    );
+    target = open ?? lane;
+  }
+  return { x: 1, y: toward(state.y, target, 4), action: 1 };
+}
+
+function flyNova(state: SimState): InputFrame {
+  const comet = state.bodies.find(
+    (item) => item.kind === "comet" && !item.flag && Math.hypot(item.x - state.x, item.y - state.y) < 42,
+  );
+  if (comet) {
+    return {
+      x: state.x > comet.x ? 1 : -1,
+      y: state.y > comet.y ? 1 : -1,
+      action: 0,
+    };
+  }
+  const crystal = nearest(state, "crystal");
+  if (!crystal) return { x: 0, y: 0, action: 0 };
+  const aligned = Math.abs(crystal.y + crystal.h / 2 - (state.y + state.h / 2)) < 12;
+  const inFront = crystal.x > state.x;
+  return {
+    x: toward(state.x, crystal.x, 8),
+    y: toward(state.y, crystal.y, 6),
+    action: aligned && inFront ? 1 : 0,
+  };
+}
+
 function skilled(state: SimState): InputFrame {
   switch (state.gameId) {
+    case "ember-run":
+      return jumpAtEdge(state, 36);
+    case "volt-rail":
+      return steerVolt(state);
+    case "nova-break":
+      return flyNova(state);
     case "pool-deck":
       return jumpAtEdge(state, 30);
     case "rooftop-dash":

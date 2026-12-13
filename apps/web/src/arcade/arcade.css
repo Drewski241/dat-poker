@@ -110,6 +110,11 @@ canvas.stage {
   background: #000;
   border-radius: 12px;
   display: block;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+
+canvas.stage.smooth {
+  image-rendering: auto;
 }
 
 .stage-wrap {

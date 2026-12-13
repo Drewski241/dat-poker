@@ -1,4 +1,7 @@
 export const ARCADE_GAME_IDS = [
+  "volt-rail",
+  "nova-break",
+  "ember-run",
   "pool-deck",
   "night-hunt",
   "cloud-run",

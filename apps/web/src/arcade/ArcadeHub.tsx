@@ -247,23 +247,18 @@ function Board(props: {
           );
         })}
       </section>
-      <section className="panel">
-        <h2>Games</h2>
-        <div className="game-grid">
-          {props.games.map((game) => (
-            <button
-              key={game.id}
-              type="button"
-              className="game-card"
-              style={{ borderTopColor: game.palette.accent }}
-              onClick={() => props.onPick(game.id)}
-            >
-              <strong>{game.title}</strong>
-              <span>{game.blurb}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      <GameShelf
+        title="Showcase"
+        note="Fuller picture. Same two-player tape, and the house can play them."
+        games={props.games.filter((game) => game.id === "volt-rail" || game.id === "nova-break" || game.id === "ember-run")}
+        onPick={props.onPick}
+      />
+      <GameShelf
+        title="Mini games"
+        note="The short pixel runs."
+        games={props.games.filter((game) => game.id !== "volt-rail" && game.id !== "nova-break" && game.id !== "ember-run")}
+        onPick={props.onPick}
+      />
       {settled.length > 0 && (
         <section className="panel">
           <h2>Recent settlements</h2>
@@ -279,6 +274,35 @@ function Board(props: {
         </section>
       )}
     </>
+  );
+}
+
+function GameShelf(props: {
+  title: string;
+  note: string;
+  games: ArcadeHubInfo["games"];
+  onPick: (id: string) => void;
+}) {
+  if (props.games.length === 0) return null;
+  return (
+    <section className="panel">
+      <h2>{props.title}</h2>
+      <p className="muted small">{props.note}</p>
+      <div className="game-grid">
+        {props.games.map((game) => (
+          <button
+            key={game.id}
+            type="button"
+            className="game-card"
+            style={{ borderTopColor: game.palette.accent }}
+            onClick={() => props.onPick(game.id)}
+          >
+            <strong>{game.title}</strong>
+            <span>{game.blurb}</span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -463,7 +487,7 @@ function MatchRoom(props: {
       });
     } catch (err) {
       const message = (err as Error).message;
-      if (message === "Match not found") {
+      if (/not found/i.test(message)) {
         props.onExit();
         return;
       }
@@ -471,7 +495,7 @@ function MatchRoom(props: {
     } finally {
       busy.current = false;
     }
-  }, [props.localIds, props.matchId, props.mode]);
+  }, [props.localIds, props.matchId, props.mode, props.onExit]);
 
   useEffect(() => {
     if (phase === "play" || phase === "between" || phase === "result") return;

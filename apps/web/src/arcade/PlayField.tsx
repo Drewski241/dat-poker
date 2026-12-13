@@ -9,6 +9,7 @@ import {
   type RunOutcome,
 } from "@dat-poker/arcade";
 import { drawScene } from "./draw.js";
+import { SHOWCASE_IDS } from "./draw-showcase.js";
 
 function readKeys(keys: Set<string>): InputFrame {
   const left = keys.has("arrowleft") || keys.has("a");
@@ -92,7 +93,12 @@ export function PlayField(props: {
 
   return (
     <div className="stage-wrap">
-      <canvas ref={canvasRef} width={640} height={360} className="stage" />
+      <canvas
+        ref={canvasRef}
+        width={640}
+        height={360}
+        className={SHOWCASE_IDS.has(props.gameId) ? "stage smooth" : "stage"}
+      />
       <div className="row">
         {armed ? (
           <button type="button" className="secondary" onClick={() => { stopRef.current = true; }}>

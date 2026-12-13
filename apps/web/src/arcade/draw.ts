@@ -1,4 +1,5 @@
 import { arcadeGameInfo, scoreOf, type SimState } from "@dat-poker/arcade";
+import { SHOWCASE_IDS, drawShowcase } from "./draw-showcase.js";
 
 const VIEW_W = 320;
 const VIEW_H = 180;
@@ -9,6 +10,10 @@ function camX(state: SimState): number {
 }
 
 export function drawScene(ctx: CanvasRenderingContext2D, state: SimState): void {
+  if (SHOWCASE_IDS.has(state.gameId)) {
+    drawShowcase(ctx, state);
+    return;
+  }
   const info = arcadeGameInfo(state.gameId);
   const sky = info?.palette.sky ?? "#123";
   const accent = info?.palette.accent ?? "#fff";
