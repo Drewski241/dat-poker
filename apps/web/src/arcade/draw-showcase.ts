@@ -3,6 +3,12 @@ import { arcadeGameInfo, scoreOf, type SimState } from "@dat-poker/arcade";
 const VIEW_W = 640;
 const VIEW_H = 360;
 
+export interface DrawnRival {
+  name: string;
+  state: SimState;
+  done: boolean;
+}
+
 export const SHOWCASE_IDS = new Set(["volt-rail", "nova-break", "ember-run"]);
 
 function cameraX(state: SimState): number {
@@ -14,39 +20,61 @@ function world(x: number, camera: number): number {
   return (x - camera) * 2;
 }
 
-export function drawShowcase(ctx: CanvasRenderingContext2D, state: SimState): void {
+export function drawShowcase(
+  ctx: CanvasRenderingContext2D,
+  state: SimState,
+  rival: DrawnRival | null,
+  youName: string,
+): void {
   const info = arcadeGameInfo(state.gameId);
   const camera = cameraX(state);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = true;
-  if (state.gameId === "volt-rail") paintVolt(ctx, state, camera);
-  else if (state.gameId === "nova-break") paintNova(ctx, state);
-  else paintEmber(ctx, state, camera);
-  paintHud(ctx, state, info?.title ?? state.gameId, info?.palette.accent ?? "#fff");
+  if (state.gameId === "volt-rail") paintVolt(ctx, state, camera, rival);
+  else if (state.gameId === "nova-break") paintNova(ctx, state, rival);
+  else paintEmber(ctx, state, camera, rival);
+  paintHud(ctx, state, info?.title ?? state.gameId, info?.palette.accent ?? "#fff", rival, youName);
 }
 
-function paintHud(ctx: CanvasRenderingContext2D, state: SimState, title: string, accent: string): void {
-  const grad = ctx.createLinearGradient(0, 0, 0, 36);
-  grad.addColorStop(0, "rgba(0,0,0,0.72)");
+function paintHud(
+  ctx: CanvasRenderingContext2D,
+  state: SimState,
+  title: string,
+  accent: string,
+  rival: DrawnRival | null,
+  youName: string,
+): void {
+  const grad = ctx.createLinearGradient(0, 0, 0, 56);
+  grad.addColorStop(0, "rgba(0,0,0,0.78)");
   grad.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, VIEW_W, 36);
-  ctx.fillStyle = "#f7fbff";
+  ctx.fillRect(0, 0, VIEW_W, 56);
   ctx.font = "600 14px ui-sans-serif, system-ui, sans-serif";
   const seconds = Math.max(0, (750 - state.tick) / 30);
-  ctx.fillText(`${title}   ${scoreOf(state)}   ${seconds.toFixed(1)}s`, 16, 22);
+  const you = scoreOf(state);
+  const them = rival ? scoreOf(rival.state) : null;
+  const verdict =
+    them == null ? title : you === them ? "tied" : you > them ? `ahead ${you - them}` : `behind ${them - you}`;
+  ctx.fillStyle = "#9af7ff";
+  ctx.fillText(`${youName.slice(0, 16)}  ${you}`, 16, 20);
+  ctx.fillStyle = "#ffd0e4";
+  ctx.fillText(
+    `${rival ? rival.name.slice(0, 16) : "Rival"}  ${them ?? "—"}   ${verdict}   ${seconds.toFixed(1)}s`,
+    16,
+    40,
+  );
   if (state.gameId === "volt-rail" || state.gameId === "nova-break") {
     ctx.fillStyle = "rgba(255,255,255,0.16)";
-    ctx.fillRect(470, 12, 150, 8);
+    ctx.fillRect(470, 16, 150, 8);
     ctx.fillStyle = accent;
     ctx.shadowColor = accent;
     ctx.shadowBlur = 8;
-    ctx.fillRect(470, 12, Math.max(0, Math.min(100, state.meter)) * 1.5, 8);
+    ctx.fillRect(470, 16, Math.max(0, Math.min(100, state.meter)) * 1.5, 8);
     ctx.shadowBlur = 0;
   }
 }
 
-function paintVolt(ctx: CanvasRenderingContext2D, state: SimState, camera: number): void {
+function paintVolt(ctx: CanvasRenderingContext2D, state: SimState, camera: number, rival: DrawnRival | null): void {
   const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
   sky.addColorStop(0, "#12061f");
   sky.addColorStop(0.55, "#07101f");
@@ -117,28 +145,10 @@ function paintVolt(ctx: CanvasRenderingContext2D, state: SimState, camera: numbe
     }
   }
 
-  const px = world(state.x, camera);
-  const py = state.y * 2;
-  for (let i = 5; i >= 1; i--) {
-    ctx.globalAlpha = 0.18;
-    ctx.fillStyle = "#3dfff2";
-    ctx.beginPath();
-    ctx.ellipse(px - i * 16, py + 16, 18 - i, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  ctx.shadowColor = "#3dfff2";
-  ctx.shadowBlur = 16;
-  ctx.fillStyle = "#f4f7ff";
-  roundRect(ctx, px, py, state.w * 2, state.h * 2, 8);
-  ctx.fill();
-  ctx.fillStyle = "#ff2bd6";
-  ctx.fillRect(px + 8, py + 8, 14, 6);
-  ctx.fillStyle = "#9af7ff";
-  ctx.beginPath();
-  ctx.arc(px + 38, py + 16, 7, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.shadowBlur = 0;
+  const shift = rival ? bodyShift(state, rival.state) : 0;
+  if (rival) paintVoltBike(ctx, rival.state, camera, true, shift);
+  paintVoltBike(ctx, state, camera, false, 0);
+  if (rival) paintRivalTag(ctx, rival, camera, false, shift);
 
   ctx.strokeStyle = "rgba(255,255,255,0.16)";
   ctx.lineWidth = 1;
@@ -151,7 +161,7 @@ function paintVolt(ctx: CanvasRenderingContext2D, state: SimState, camera: numbe
   }
 }
 
-function paintNova(ctx: CanvasRenderingContext2D, state: SimState): void {
+function paintNova(ctx: CanvasRenderingContext2D, state: SimState, rival: DrawnRival | null): void {
   const sky = ctx.createRadialGradient(320, 180, 40, 320, 180, 420);
   sky.addColorStop(0, "#141833");
   sky.addColorStop(1, "#05060f");
@@ -215,32 +225,13 @@ function paintNova(ctx: CanvasRenderingContext2D, state: SimState): void {
     }
   }
 
-  const px = state.x * 2;
-  const py = state.y * 2;
-  ctx.save();
-  ctx.translate(px + state.w, py + state.h);
-  ctx.scale(state.facing, 1);
-  ctx.shadowColor = "#8eb4ff";
-  ctx.shadowBlur = 18;
-  ctx.fillStyle = "#e8f6ff";
-  ctx.beginPath();
-  ctx.moveTo(18, 0);
-  ctx.lineTo(-16, -12);
-  ctx.lineTo(-8, 0);
-  ctx.lineTo(-16, 12);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = state.tick % 4 < 2 ? "#ffb703" : "#ff7a3c";
-  ctx.beginPath();
-  ctx.moveTo(-10, -4);
-  ctx.lineTo(-22, 0);
-  ctx.lineTo(-10, 4);
-  ctx.fill();
-  ctx.restore();
-  ctx.shadowBlur = 0;
+  const shift = rival ? bodyShift(state, rival.state) : 0;
+  if (rival) paintNovaShip(ctx, rival.state, true, shift);
+  paintNovaShip(ctx, state, false, 0);
+  if (rival) paintRivalTag(ctx, rival, 0, true, shift);
 }
 
-function paintEmber(ctx: CanvasRenderingContext2D, state: SimState, camera: number): void {
+function paintEmber(ctx: CanvasRenderingContext2D, state: SimState, camera: number, rival: DrawnRival | null): void {
   const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
   sky.addColorStop(0, "#1a0a18");
   sky.addColorStop(0.45, "#6a1d2a");
@@ -321,27 +312,149 @@ function paintEmber(ctx: CanvasRenderingContext2D, state: SimState, camera: numb
     }
   }
 
-  const px = world(state.x, camera);
-  const py = state.y * 2;
+  const shift = rival ? bodyShift(state, rival.state) : 0;
+  if (rival) paintEmberRunner(ctx, rival.state, camera, true, shift);
+  paintEmberRunner(ctx, state, camera, false, 0);
+  if (rival) paintRivalTag(ctx, rival, camera, false, shift);
+}
+
+function bodyShift(player: SimState, rival: SimState): number {
+  const sameX = Math.abs(player.x - rival.x) <= player.w + 2;
+  const sameY = Math.abs(player.y - rival.y) <= player.h + 2;
+  return sameX && sameY ? player.w + 6 : 0;
+}
+
+function paintVoltBike(
+  ctx: CanvasRenderingContext2D,
+  rider: SimState,
+  camera: number,
+  ghost: boolean,
+  shift: number,
+): void {
+  const px = world(rider.x + shift, camera);
+  const py = rider.y * 2;
+  ctx.save();
+  ctx.globalAlpha = ghost ? 0.9 : 1;
+  const trail = ghost ? "#ff5c8a" : "#3dfff2";
+  for (let i = 5; i >= 1; i--) {
+    ctx.globalAlpha = ghost ? 0.14 : 0.18;
+    ctx.fillStyle = trail;
+    ctx.beginPath();
+    ctx.ellipse(px - i * 16, py + 16, 18 - i, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = ghost ? 0.92 : 1;
+  ctx.shadowColor = trail;
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = ghost ? "#ffd0e4" : "#f4f7ff";
+  roundRect(ctx, px, py, rider.w * 2, rider.h * 2, 8);
+  ctx.fill();
+  ctx.fillStyle = ghost ? "#ff4d8d" : "#ff2bd6";
+  ctx.fillRect(px + 8, py + 8, 14, 6);
+  ctx.fillStyle = ghost ? "#fff" : "#9af7ff";
+  ctx.beginPath();
+  ctx.arc(px + 38, py + 16, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function paintNovaShip(ctx: CanvasRenderingContext2D, rider: SimState, ghost: boolean, shift: number): void {
+  const px = (rider.x + shift) * 2;
+  const py = rider.y * 2;
+  ctx.save();
+  ctx.globalAlpha = ghost ? 0.9 : 1;
+  ctx.translate(px + rider.w, py + rider.h);
+  ctx.scale(rider.facing, 1);
+  ctx.shadowColor = ghost ? "#ff5c8a" : "#8eb4ff";
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = ghost ? "#ffd0e4" : "#e8f6ff";
+  ctx.beginPath();
+  ctx.moveTo(18, 0);
+  ctx.lineTo(-16, -12);
+  ctx.lineTo(-8, 0);
+  ctx.lineTo(-16, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = ghost ? "#ff4d8d" : rider.tick % 4 < 2 ? "#ffb703" : "#ff7a3c";
+  ctx.beginPath();
+  ctx.moveTo(-10, -4);
+  ctx.lineTo(-22, 0);
+  ctx.lineTo(-10, 4);
+  ctx.fill();
+  ctx.restore();
+}
+
+function paintEmberRunner(
+  ctx: CanvasRenderingContext2D,
+  rider: SimState,
+  camera: number,
+  ghost: boolean,
+  shift: number,
+): void {
+  const px = world(rider.x + shift, camera);
+  const py = rider.y * 2;
+  ctx.save();
   for (let i = 4; i >= 1; i--) {
     ctx.globalAlpha = 0.25;
-    ctx.fillStyle = i % 2 ? "#ff4d1c" : "#ffb020";
+    ctx.fillStyle = ghost ? "#ff5c8a" : i % 2 ? "#ff4d1c" : "#ffb020";
     ctx.beginPath();
     ctx.arc(px - i * 10, py + 18, 7 - i, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = "#ffe7c2";
+  ctx.globalAlpha = ghost ? 0.92 : 1;
+  ctx.fillStyle = ghost ? "#ffd0e4" : "#ffe7c2";
   roundRect(ctx, px, py + 6, 16, 22, 5);
   ctx.fill();
   ctx.fillStyle = "#2a0d12";
-  ctx.fillRect(px + (state.facing > 0 ? 9 : 2), py + 12, 4, 4);
-  ctx.fillStyle = "#ffb020";
+  ctx.fillRect(px + (rider.facing > 0 ? 9 : 2), py + 12, 4, 4);
+  ctx.fillStyle = ghost ? "#ff4d8d" : "#ffb020";
   ctx.beginPath();
   ctx.moveTo(px + 4, py + 28);
   ctx.lineTo(px - 6, py + 36);
   ctx.lineTo(px + 12, py + 28);
   ctx.fill();
+  ctx.restore();
+}
+
+function paintRivalTag(
+  ctx: CanvasRenderingContext2D,
+  rival: DrawnRival,
+  camera: number,
+  arena: boolean,
+  shift: number,
+): void {
+  const px = arena ? (rival.state.x + shift) * 2 : world(rival.state.x + shift, camera);
+  const py = rival.state.y * 2;
+  const name = rival.name.slice(0, 14);
+  ctx.save();
+  ctx.font = "600 12px ui-sans-serif, system-ui, sans-serif";
+  ctx.shadowBlur = 0;
+  if (px < 8 || px > VIEW_W - 8) {
+    const left = px < 8;
+    const edge = left ? 16 : VIEW_W - 16;
+    const y = Math.max(64, Math.min(VIEW_H - 20, py));
+    ctx.fillStyle = "#ff4d8d";
+    ctx.beginPath();
+    if (left) {
+      ctx.moveTo(edge, y);
+      ctx.lineTo(edge + 12, y - 8);
+      ctx.lineTo(edge + 12, y + 8);
+    } else {
+      ctx.moveTo(edge, y);
+      ctx.lineTo(edge - 12, y - 8);
+      ctx.lineTo(edge - 12, y + 8);
+    }
+    ctx.fill();
+    ctx.fillStyle = "#ffd0e4";
+    ctx.fillText(name, left ? edge + 16 : Math.max(8, edge - 16 - name.length * 7), y + 4);
+    ctx.restore();
+    return;
+  }
+  ctx.fillStyle = "#ffd0e4";
+  ctx.shadowColor = "#ff4d8d";
+  ctx.shadowBlur = 8;
+  ctx.fillText(name, px, Math.max(58, py - 8));
+  ctx.restore();
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {

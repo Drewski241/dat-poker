@@ -146,6 +146,8 @@ export function viewMatch(match: ArcadeMatch) {
     tapeBSubmitted: Boolean(match.tapeB),
     house: Boolean(match.housePlayerId),
     lobbyNote: match.lobbyNote,
+    scoreA: match.tapeA ? match.scoreA ?? undefined : undefined,
+    scoreB: match.tapeB ? match.scoreB ?? undefined : undefined,
   };
   if (status !== "settled") return summary;
   return {

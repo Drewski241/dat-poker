@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { commitSeed, replay, sampleTape } from "@dat-poker/arcade";
 import { formatStake, type StakeAsset } from "@dat-poker/shared";
 import { api, type ArcadeHubInfo, type ArcadeMatch } from "./client.js";
@@ -432,6 +432,8 @@ function MatchRoom(props: {
   const [side, setSide] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [verified, setVerified] = useState<boolean | null>(null);
+  const [localTapes, setLocalTapes] = useState<Record<string, number[]>>({});
+  const [sealedScore, setSealedScore] = useState<number | null>(null);
   const seeds = useRef<Record<string, string>>({});
   const busy = useRef(false);
   const sent = useRef<Set<string>>(new Set());
@@ -498,6 +500,14 @@ function MatchRoom(props: {
   }, [props.localIds, props.matchId, props.mode, props.onExit]);
 
   useEffect(() => {
+    if (!match || match.status !== "settled" || match.courseSeed == null || !match.tapeA || !match.tapeB) return;
+    if (match.scoreA == null || match.scoreB == null) return;
+    const localA = replay(match.gameId, match.courseSeed, match.tapeA);
+    const localB = replay(match.gameId, match.courseSeed, match.tapeB);
+    setVerified(localA.score === match.scoreA && localB.score === match.scoreB);
+  }, [match]);
+
+  useEffect(() => {
     if (phase === "play" || phase === "between" || phase === "result") return;
     const timer = window.setInterval(() => void tick(), 900);
     void tick();
@@ -508,6 +518,7 @@ function MatchRoom(props: {
     const playerId = props.mode === "remote" ? props.localIds[0] ?? "" : props.localIds[side] ?? "";
     if (sent.current.has(playerId)) return;
     sent.current.add(playerId);
+    setLocalTapes((prev) => ({ ...prev, [playerId]: tape }));
     try {
       const next = await api.submitArcadeTape(props.matchId, playerId, tape);
       setMatch(next);
@@ -521,7 +532,37 @@ function MatchRoom(props: {
   };
 
   const playerLabel = props.mode === "remote" ? props.localIds[0] : props.localIds[side];
+  const youName = playerLabel || match?.playerA || "You";
+  const rivalName = match && youName === match.playerA ? match.playerB ?? "Rival" : match?.playerA ?? "Rival";
+  const rivalId = match && youName === match.playerA ? match.playerB : match?.playerA ?? null;
+  const houseTape = useMemo(() => {
+    if (!match?.house || match.courseSeed == null) return null;
+    return sampleTape(match.gameId, match.courseSeed, "skilled");
+  }, [match?.house, match?.courseSeed, match?.gameId]);
+  const playRivalTape = match?.house ? houseTape : rivalId ? localTapes[rivalId] ?? null : null;
   const stakeLabel = match ? formatStake(match.stakeMojos, match.asset) : "";
+
+  useEffect(() => {
+    if (phase !== "play" || props.mode !== "remote" || match?.house) return;
+    let stop = false;
+    const poll = async () => {
+      try {
+        const current = await api.arcadeMatch(props.matchId);
+        if (stop) return;
+        const mine = props.localIds[0] ?? "";
+        const score = mine === current.playerA ? current.scoreB : current.scoreA;
+        if (typeof score === "number") setSealedScore(score);
+      } catch {
+        // The run keeps going if a score check misses.
+      }
+    };
+    const timer = window.setInterval(() => void poll(), 1000);
+    void poll();
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+    };
+  }, [phase, props.mode, props.matchId, props.localIds, match?.house]);
 
   return (
     <section className="panel">
@@ -562,7 +603,7 @@ function MatchRoom(props: {
       {phase === "waiting" && match?.courseSeed != null && <p>Tape submitted. Waiting for the other run.</p>}
       {phase === "between" && (
         <div>
-          <p>First run is in. Pass the keyboard.</p>
+          <p>First run is in. Pass the keyboard. Their runner stays on the course.</p>
           <button
             type="button"
             onClick={() => {
@@ -577,12 +618,21 @@ function MatchRoom(props: {
       {phase === "play" && match?.courseSeed != null && (
         <div>
           <p>
-            <strong>{playerLabel}</strong> · {match.gameId === "pool-deck" ? "Run the deck." : "Your run."} The other tape stays hidden until both are in.
+            <strong>{youName}</strong> is the bright runner.{" "}
+            {playRivalTape
+              ? `${rivalName} is the marked runner on the same course. The board says who is ahead.`
+              : sealedScore != null
+                ? `${rivalName} has finished. Their score is on the board, and both runs play together when yours is in.`
+                : `${rivalName} is still out. Their score lands on the board when their run is in.`}
           </p>
           <PlayField
             gameId={match.gameId}
             seed={match.courseSeed}
-            runId={`${match.id}:${playerLabel}`}
+            runId={`${match.id}:${youName}`}
+            youName={youName}
+            rivalName={rivalName}
+            rivalTape={playRivalTape}
+            sealedScore={sealedScore}
             onComplete={(tape) => void onComplete(tape)}
           />
         </div>
@@ -602,6 +652,17 @@ function MatchRoom(props: {
               <>Draw. Each player keeps {stakeLabel}.</>
             )}
           </div>
+          {match.courseSeed != null && match.tapeA && match.tapeB && (
+            <PlayField
+              gameId={match.gameId}
+              seed={match.courseSeed}
+              runId={`${match.id}:replay`}
+              youName={youName === match.playerB ? match.playerB : match.playerA}
+              rivalName={youName === match.playerB ? match.playerA : match.playerB ?? "Rival"}
+              youTape={youName === match.playerB ? match.tapeB : match.tapeA}
+              rivalTape={youName === match.playerB ? match.tapeA : match.tapeB}
+            />
+          )}
           <p>
             {match.playerA} {match.scoreA} · {match.playerB} {match.scoreB}
           </p>

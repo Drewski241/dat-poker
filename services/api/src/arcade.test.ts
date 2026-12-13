@@ -81,7 +81,9 @@ describe("arcade hub", () => {
       payload: { playerId: "Ada", tape: tapeA },
     });
     const hidden = await app.inject({ method: "GET", url: `/v1/arcade/matches/${match.id}` });
-    expect(hidden.json().scoreA).toBeUndefined();
+    expect(hidden.json().scoreA).toBe(localA.score);
+    expect(hidden.json().scoreB).toBeUndefined();
+    expect(hidden.json().tapeA).toBeUndefined();
     expect(hidden.json().tapeASubmitted).toBe(true);
 
     const settled = await app.inject({
@@ -165,10 +167,11 @@ describe("arcade hub", () => {
       payload: { playerId: "Ada", seed: seedA },
     });
     expect(revealed.statusCode).toBe(200);
-    const locked = revealed.json() as { courseSeed: number; tapeBSubmitted: boolean; scoreB?: number };
+    const locked = revealed.json() as { courseSeed: number; tapeBSubmitted: boolean; scoreB?: number; tapeB?: number[] };
     expect(typeof locked.courseSeed).toBe("number");
     expect(locked.tapeBSubmitted).toBe(true);
-    expect(locked.scoreB).toBeUndefined();
+    expect(locked.tapeB).toBeUndefined();
+    expect(locked.scoreB).toBe(replay("night-hunt", locked.courseSeed, sampleTape("night-hunt", locked.courseSeed, "skilled")).score);
 
     const tapeA = sampleTape("night-hunt", locked.courseSeed, "idle");
     const settled = await app.inject({
