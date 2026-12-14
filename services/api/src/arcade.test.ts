@@ -201,6 +201,21 @@ describe("arcade hub", () => {
     expect(body.upstream.release).toBe("0.4.0-beta.3");
     expect(body.upstream.stage).toBe("early-beta");
     expect(body.upstream.productionGames).toEqual(["calpoker", "spacepoker", "krunk"]);
-    expect(body.games).toHaveLength(11);
+    expect(body.games.map((game: { id: string }) => game.id)).toEqual([
+      "volt-rail",
+      "nova-break",
+      "ember-run",
+      "aurora-carve",
+      "reef-dash",
+      "halo-slash",
+      "pool-deck",
+      "night-hunt",
+      "cloud-run",
+      "canyon-drift",
+      "lantern-dive",
+      "rooftop-dash",
+      "meteor-garden",
+      "tide-jump",
+    ]);
   });
 });
