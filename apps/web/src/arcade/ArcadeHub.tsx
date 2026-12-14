@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { commitSeed, replay, sampleTape } from "@dat-poker/arcade";
+import { arcadeGameInfo, commitSeed, replay, sampleTape } from "@dat-poker/arcade";
 import { formatStake, type StakeAsset } from "@dat-poker/shared";
 import { api, type ArcadeHubInfo, type ArcadeMatch } from "./client.js";
 import { PlayField } from "./PlayField.js";
+import { SHOWCASE_IDS } from "./draw-showcase.js";
 
 type RoomMode = "hotseat" | "remote" | "sample";
 
@@ -250,13 +251,13 @@ function Board(props: {
       <GameShelf
         title="Showcase"
         note="Fuller picture. Same two-player tape, and the house can play them."
-        games={props.games.filter((game) => game.id === "volt-rail" || game.id === "nova-break" || game.id === "ember-run")}
+        games={props.games.filter((game) => SHOWCASE_IDS.has(game.id))}
         onPick={props.onPick}
       />
       <GameShelf
         title="Mini games"
         note="The short pixel runs."
-        games={props.games.filter((game) => game.id !== "volt-rail" && game.id !== "nova-break" && game.id !== "ember-run")}
+        games={props.games.filter((game) => !SHOWCASE_IDS.has(game.id))}
         onPick={props.onPick}
       />
       {settled.length > 0 && (
@@ -299,6 +300,7 @@ function GameShelf(props: {
           >
             <strong>{game.title}</strong>
             <span>{game.blurb}</span>
+            <span className="card-keys">{game.controls}</span>
           </button>
         ))}
       </div>
@@ -360,7 +362,7 @@ function GameSetup(props: {
       <p>{props.game.blurb}</p>
       <p className="muted">{props.game.how}</p>
       <p>
-        <strong>Controls.</strong> {props.game.controls}
+        <strong>Keyboard.</strong> {props.game.controls}
       </p>
       <label className="field">
         Your name
@@ -541,6 +543,7 @@ function MatchRoom(props: {
   }, [match?.house, match?.courseSeed, match?.gameId]);
   const playRivalTape = match?.house ? houseTape : rivalId ? localTapes[rivalId] ?? null : null;
   const stakeLabel = match ? formatStake(match.stakeMojos, match.asset) : "";
+  const controls = match ? arcadeGameInfo(match.gameId)?.controls : undefined;
 
   useEffect(() => {
     if (phase !== "play" || props.mode !== "remote" || match?.house) return;
@@ -633,6 +636,7 @@ function MatchRoom(props: {
             rivalName={rivalName}
             rivalTape={playRivalTape}
             sealedScore={sealedScore}
+            controls={controls}
             onComplete={(tape) => void onComplete(tape)}
           />
         </div>
@@ -661,6 +665,7 @@ function MatchRoom(props: {
               rivalName={youName === match.playerB ? match.playerA : match.playerB ?? "Rival"}
               youTape={youName === match.playerB ? match.tapeB : match.tapeA}
               rivalTape={youName === match.playerB ? match.tapeA : match.tapeB}
+              controls={controls}
             />
           )}
           <p>

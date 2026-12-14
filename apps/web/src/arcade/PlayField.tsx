@@ -40,6 +40,7 @@ export function PlayField(props: {
   rivalTape?: number[] | null;
   youTape?: number[] | null;
   sealedScore?: number | null;
+  controls?: string;
   onComplete?: (tape: number[], outcome: RunOutcome) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -175,6 +176,12 @@ export function PlayField(props: {
 
   return (
     <div className="stage-wrap">
+      {props.controls && (
+        <p className="controls-bar">
+          <strong>Keyboard</strong>
+          <span>{props.controls}</span>
+        </p>
+      )}
       <canvas
         ref={canvasRef}
         width={640}

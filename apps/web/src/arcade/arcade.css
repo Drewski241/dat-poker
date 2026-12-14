@@ -37,6 +37,11 @@ button.game-card span {
   font-size: 0.85rem;
 }
 
+button.game-card span.card-keys {
+  font-size: 0.78rem;
+  color: var(--text);
+}
+
 .seat-row {
   display: flex;
   flex-wrap: wrap;
@@ -119,6 +124,25 @@ canvas.stage.smooth {
 
 .stage-wrap {
   margin-top: 0.75rem;
+}
+
+.controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: baseline;
+  margin: 0 0 0.55rem;
+  max-width: 960px;
+}
+
+.controls-bar strong {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.controls-bar span {
+  color: var(--muted);
 }
 
 .race-board {

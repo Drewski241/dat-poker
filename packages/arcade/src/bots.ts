@@ -98,8 +98,85 @@ function flyNova(state: SimState): InputFrame {
   };
 }
 
+const CARVE_LANES = [64, 96, 128];
+
+function carveLane(y: number): number {
+  let best: number = CARVE_LANES[1] ?? 96;
+  let bestD = Infinity;
+  for (const lane of CARVE_LANES) {
+    const d = Math.abs(lane - y);
+    if (d < bestD) {
+      bestD = d;
+      best = lane;
+    }
+  }
+  return best;
+}
+
+function carveAurora(state: SimState): InputFrame {
+  const lane = carveLane(state.y);
+  const ahead = state.bodies.filter((item) => item.x > state.x - 8 && item.x < state.x + 150 && !item.flag);
+  const banner = ahead.find((item) => item.kind === "banner" && item.x < state.x + 58);
+  const blocked = ahead.some((item) => item.kind === "pine" && Math.abs(item.y + 12 - lane) < 20);
+  let target = lane;
+  if (blocked) {
+    const open = CARVE_LANES.find(
+      (candidate) => !ahead.some((item) => item.kind === "pine" && Math.abs(item.y + 12 - candidate) < 20),
+    );
+    target = open ?? lane;
+  }
+  const action = banner && state.vy <= 0 && state.cooldown === 0 ? 1 : 0;
+  return { x: 1, y: toward(state.y, target, 5), action };
+}
+
+function swimReef(state: SimState): InputFrame {
+  const pearls = state.bodies.filter((item) => item.kind === "pearl" && !item.flag && item.x > state.x - 8);
+  const pearl = pearls.sort((a, b) => a.x - b.x)[0];
+  const finish = state.bodies.find((item) => item.kind === "finish");
+  const target = pearl ?? finish;
+  const jelly = state.bodies.find(
+    (item) => item.kind === "jelly" && item.x > state.x - 10 && item.x < state.x + 70 && Math.abs(item.y - state.y) < 26,
+  );
+  const y = jelly ? (state.y >= jelly.y ? 1 : -1) : target ? toward(state.y + 4, target.y, 8) : 0;
+  const dash = state.meter > 55 && pearl != null && pearl.x - state.x < 90 && pearl.x > state.x ? 1 : 0;
+  return { x: 1, y, action: dash };
+}
+
+function angDelta(from: number, to: number): number {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
+}
+
+function slashHalo(state: SimState): InputFrame {
+  const myRing = state.meter >= 62 ? 74 : 50;
+  const targets = state.bodies.filter((item) => (item.kind === "shard" || item.kind === "prism") && item.flag === 0);
+  if (targets.length === 0) return { x: 1, y: 0, action: 0 };
+  let best = targets[0]!;
+  let bestCost = Infinity;
+  for (const item of targets) {
+    const ring = item.kind === "prism" ? 74 : 50;
+    const cost = Math.abs(angDelta(state.vx, item.vx)) + (ring === myRing ? 0 : 1.6);
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = item;
+    }
+  }
+  const ring = best.kind === "prism" ? 74 : 50;
+  const delta = angDelta(state.vx, best.vx);
+  if (Math.abs(state.meter - ring) > 8) {
+    return { x: delta > 0.15 ? 1 : delta < -0.15 ? -1 : 0, y: ring > state.meter ? 1 : -1, action: 0 };
+  }
+  const x = delta > 0.06 ? 1 : delta < -0.06 ? -1 : 0;
+  return { x, y: 0, action: Math.abs(delta) < 0.5 ? 1 : 0 };
+}
+
 function skilled(state: SimState): InputFrame {
   switch (state.gameId) {
+    case "aurora-carve":
+      return carveAurora(state);
+    case "reef-dash":
+      return swimReef(state);
+    case "halo-slash":
+      return slashHalo(state);
     case "ember-run":
       return jumpAtEdge(state, 36);
     case "volt-rail":

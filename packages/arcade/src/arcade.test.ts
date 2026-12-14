@@ -61,6 +61,13 @@ describe("arcade games", () => {
     expect(scoreOf(state)).toBeGreaterThan(0);
   });
 
+  it("lets the halo skater clear shards", () => {
+    for (const seed of [1, 4, 7, 11, 18, 21, 33, 40]) {
+      const skilled = replay("halo-slash", seed, sampleTape("halo-slash", seed, "skilled"));
+      expect(skilled.score, String(seed)).toBeGreaterThan(300);
+    }
+  });
+
   it("gives a skilled run a better score than standing still", () => {
     const seeds = [1, 4, 7, 11, 18];
     for (const gameId of ARCADE_GAME_IDS) {

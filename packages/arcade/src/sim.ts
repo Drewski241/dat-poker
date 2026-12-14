@@ -446,6 +446,128 @@ function emberRun(seed: number): SimState {
   });
 }
 
+const CARVE_LANES = [64, 96, 128];
+
+function auroraCarve(seed: number): SimState {
+  const rng = mulberry32(seed);
+  const bodies: Body[] = [];
+  let id = 1;
+  let x = 300;
+  let bannerAt = 760;
+  while (x < 2300) {
+    if (x >= bannerAt) {
+      bodies.push(body({ id: id++, kind: "banner", x, y: 48, w: 26, h: 108 }));
+      bannerAt += ri(rng, 540, 700);
+      x += 170;
+      continue;
+    }
+    const lane = ri(rng, 0, 2);
+    bodies.push(body({ id: id++, kind: "pine", x, y: (CARVE_LANES[lane] ?? 96) - 12, w: 18, h: 36 }));
+    const open = (lane + 1) % 3;
+    bodies.push(body({ id: id++, kind: "mote", x: x + 30, y: (CARVE_LANES[open] ?? 96) + 1, w: 12, h: 12 }));
+    x += ri(rng, 190, 250);
+  }
+  bodies.push(body({ id: id++, kind: "finish", x: 2480, y: 36, w: 16, h: 120 }));
+  return base("aurora-carve", {
+    x: 48,
+    y: 96,
+    w: 16,
+    h: 14,
+    bodies,
+    worldW: 2580,
+    worldH: 180,
+    cam: "scroll",
+  });
+}
+
+function reefDash(seed: number): SimState {
+  const rng = mulberry32(seed);
+  const bodies: Body[] = [];
+  let id = 1;
+  let x = 200;
+  let y = 84;
+  while (x < 1880) {
+    y = clamp(y + ri(rng, -26, 26), 30, 136);
+    bodies.push(body({ id: id++, kind: "pearl", x, y, w: 12, h: 12 }));
+    if (rng() < 0.72) {
+      const side = rng() < 0.5 ? -40 : 40;
+      bodies.push(
+        body({
+          id: id++,
+          kind: "jelly",
+          x: x + ri(rng, 36, 78),
+          y: clamp(y + side, 16, 148),
+          w: 16,
+          h: 18,
+          vy: rng() < 0.5 ? 0.65 : -0.65,
+        }),
+      );
+    }
+    if (rng() < 0.55) {
+      bodies.push(body({ id: id++, kind: "coral", x: x + 16, y: 152, w: ri(rng, 16, 34), h: ri(rng, 14, 26) }));
+    }
+    x += ri(rng, 140, 180);
+  }
+  bodies.push(body({ id: id++, kind: "finish", x: 2040, y: 24, w: 18, h: 130 }));
+  return base("reef-dash", {
+    x: 28,
+    y: 80,
+    w: 22,
+    h: 12,
+    bodies,
+    worldW: 2140,
+    worldH: 180,
+    cam: "scroll",
+    facing: 1,
+    meter: 100,
+  });
+}
+
+function ringOf(kind: string): number {
+  return kind === "prism" || kind === "spike" ? 74 : 50;
+}
+
+function placeRing(item: Body): void {
+  const radius = ringOf(item.kind);
+  item.x = 160 + Math.cos(item.vx) * radius - 6;
+  item.y = 90 + Math.sin(item.vx) * radius - 6;
+  item.w = 12;
+  item.h = 12;
+}
+
+function haloSlash(seed: number): SimState {
+  const rng = mulberry32(seed);
+  const bodies: Body[] = [];
+  let id = 1;
+  for (let i = 0; i < 5; i++) {
+    bodies.push(body({ id: id++, kind: "shard", x: 0, y: 0, w: 12, h: 12, vx: (i / 5) * Math.PI * 2 + 0.5, vy: 0.011 }));
+  }
+  for (let i = 0; i < 4; i++) {
+    bodies.push(body({ id: id++, kind: "prism", x: 0, y: 0, w: 12, h: 12, vx: (i / 4) * Math.PI * 2 + 0.15, vy: -0.013 }));
+  }
+  for (let i = 0; i < 2; i++) {
+    bodies.push(body({ id: id++, kind: "mine", x: 0, y: 0, w: 12, h: 12, vx: rng() * Math.PI * 2, vy: 0.017 }));
+  }
+  for (let i = 0; i < 2; i++) {
+    bodies.push(body({ id: id++, kind: "spike", x: 0, y: 0, w: 12, h: 12, vx: rng() * Math.PI * 2, vy: -0.015 }));
+  }
+  for (const item of bodies) placeRing(item);
+  const angle = -Math.PI / 2;
+  return base("halo-slash", {
+    x: 160 + Math.cos(angle) * 50 - 7,
+    y: 90 + Math.sin(angle) * 50 - 7,
+    w: 14,
+    h: 14,
+    vx: angle,
+    bodies,
+    worldW: 320,
+    worldH: 180,
+    cam: "arena",
+    meter: 50,
+    facing: 1,
+  });
+}
+
 export function createMatch(gameId: string, seed: number): SimState {
   if (!isArcadeGameId(gameId) || !Number.isFinite(seed)) {
     throw new Error(`Unknown arcade game: ${gameId}`);
@@ -458,6 +580,12 @@ export function createMatch(gameId: string, seed: number): SimState {
       return novaBreak(safeSeed);
     case "ember-run":
       return emberRun(safeSeed);
+    case "aurora-carve":
+      return auroraCarve(safeSeed);
+    case "reef-dash":
+      return reefDash(safeSeed);
+    case "halo-slash":
+      return haloSlash(safeSeed);
     case "pool-deck":
       return poolDeck(safeSeed);
     case "night-hunt":
@@ -806,6 +934,109 @@ function stepNova(state: SimState, input: InputFrame): SimState {
   return n;
 }
 
+function stepAurora(state: SimState, input: InputFrame): SimState {
+  const n = cloneState(state);
+  n.tick += 1;
+  if (n.cooldown > 0) n.cooldown -= 1;
+  if (input.action && n.vy <= 0 && n.cooldown === 0) n.vy = 16;
+  const airborne = n.vy > 0;
+  if (n.vy > 0) n.vy -= 1;
+  n.y = clamp(n.y + input.y * 2.7, 52, 142);
+  n.x += n.cooldown > 0 ? 1.7 : 4.15 + (input.x > 0 ? 0.7 : 0);
+  for (const item of n.bodies) {
+    if (item.flag || !overlap(n, item)) continue;
+    if (item.kind !== "pine" && !(item.kind === "banner" && !airborne)) continue;
+    item.flag = 1;
+    n.score -= item.kind === "pine" ? 200 : 150;
+    n.cooldown = 16;
+    n.vy = 0;
+  }
+  takePickup(n, { mote: 90 });
+  reachFinish(n);
+  return n;
+}
+
+function stepReef(state: SimState, input: InputFrame): SimState {
+  const n = cloneState(state);
+  n.tick += 1;
+  if (n.cooldown > 0) n.cooldown -= 1;
+  n.meter = Math.min(100, n.meter + 0.55);
+  let burst = 0;
+  if (input.action && n.cooldown === 0 && n.meter >= 32) {
+    n.meter -= 32;
+    n.cooldown = 8;
+    burst = input.x < 0 ? -5.2 : 5.2;
+  }
+  if (input.x !== 0) n.facing = input.x > 0 ? 1 : -1;
+  n.vx = clamp(n.vx * 0.8 + input.x * 0.72 + burst, -2.1, 4.6);
+  n.vy = clamp(n.vy * 0.78 + input.y * 0.6, -2.5, 2.5);
+  n.x += n.vx;
+  if (n.x < 0) n.x = 0;
+  n.y = clamp(n.y + n.vy, 8, n.worldH - n.h - 8);
+  for (const item of n.bodies) {
+    if (item.kind !== "jelly") continue;
+    item.y += item.vy;
+    if (item.y < 12 || item.y > 150) item.vy *= -1;
+  }
+  takePickup(n, { pearl: 80 });
+  if (n.cooldown === 0) {
+    for (const item of n.bodies) {
+      if (item.kind !== "jelly" || !overlap(n, item)) continue;
+      n.score -= 70;
+      n.meter = Math.max(0, n.meter - 18);
+      n.cooldown = 14;
+      break;
+    }
+  }
+  reachFinish(n);
+  return n;
+}
+
+function angBetween(a: number, b: number): number {
+  return Math.atan2(Math.sin(a - b), Math.cos(a - b));
+}
+
+function stepHalo(state: SimState, input: InputFrame): SimState {
+  const n = cloneState(state);
+  n.tick += 1;
+  if (n.cooldown > 0) n.cooldown -= 1;
+  if (input.x !== 0) n.facing = input.x > 0 ? 1 : -1;
+  n.vx += input.x * 0.064;
+  const targetR = input.y < 0 ? 50 : input.y > 0 ? 74 : n.meter;
+  if (n.meter < targetR) n.meter = Math.min(targetR, n.meter + 4.5);
+  else if (n.meter > targetR) n.meter = Math.max(targetR, n.meter - 4.5);
+  n.x = 160 + Math.cos(n.vx) * n.meter - n.w / 2;
+  n.y = 90 + Math.sin(n.vx) * n.meter - n.h / 2;
+  for (const item of n.bodies) {
+    if (item.kind === "shard" || item.kind === "prism" || item.kind === "mine" || item.kind === "spike") {
+      if (!item.flag || item.kind === "mine" || item.kind === "spike") item.vx += item.vy;
+      placeRing(item);
+    }
+  }
+  if (input.action && n.cooldown === 0) {
+    n.cooldown = 8;
+    for (const item of n.bodies) {
+      if (item.flag || (item.kind !== "shard" && item.kind !== "prism")) continue;
+      if (Math.abs(ringOf(item.kind) - n.meter) > 10) continue;
+      if (Math.abs(angBetween(item.vx, n.vx)) > 0.5) continue;
+      item.flag = 1;
+      n.score += 150;
+    }
+  }
+  if (n.cooldown === 0) {
+    for (const item of n.bodies) {
+      if (item.flag || (item.kind !== "mine" && item.kind !== "spike") || !overlap(n, item)) continue;
+      item.flag = 1;
+      n.score -= 80;
+      n.cooldown = 10;
+      break;
+    }
+  }
+  const left = n.bodies.some((item) => (item.kind === "shard" || item.kind === "prism") && item.flag === 0);
+  if (!left) n.finished = true;
+  return n;
+}
+
 function stepEmber(state: SimState, input: InputFrame): SimState {
   const n = cloneState(state);
   n.tick += 1;
@@ -854,6 +1085,12 @@ export function stepMatch(state: SimState, input: InputFrame): SimState {
       return stepNova(state, input);
     case "ember-run":
       return stepEmber(state, input);
+    case "aurora-carve":
+      return stepAurora(state, input);
+    case "reef-dash":
+      return stepReef(state, input);
+    case "halo-slash":
+      return stepHalo(state, input);
     case "pool-deck":
       return stepPlatformer(state, input, 176, true);
     case "rooftop-dash":
@@ -883,6 +1120,12 @@ export function scoreOf(state: SimState): number {
       return state.score;
     case "ember-run":
       return (state.finished ? 5000 + timeBonus : Math.max(0, progress - 16)) + state.score;
+    case "aurora-carve":
+      return (state.finished ? 6000 + timeBonus : Math.max(0, progress - 48)) + state.score;
+    case "reef-dash":
+      return (state.finished ? 5500 + timeBonus : Math.max(0, progress - 28)) + state.score;
+    case "halo-slash":
+      return state.score + (state.finished ? timeBonus : 0);
     case "pool-deck":
     case "rooftop-dash":
       return (state.finished ? 5000 + timeBonus : progress) + state.score;
