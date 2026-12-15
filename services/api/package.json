@@ -12,6 +12,7 @@
     "lint": "echo 'no lint configured'"
   },
   "dependencies": {
+    "@dat-poker/arcade": "workspace:*",
     "@dat-poker/chia-bridge": "workspace:*",
     "@dat-poker/game-engine": "workspace:*",
     "@dat-poker/shared": "workspace:*",

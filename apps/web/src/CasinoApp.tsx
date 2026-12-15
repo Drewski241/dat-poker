@@ -181,7 +181,7 @@ export function CasinoApp({ onNavigate }: { onNavigate: (next: SitePage) => void
       ) : !playerId ? (
         <section className="panel">
           <h2>Sign in to play</h2>
-          <p className="muted">These tables use the same DAT account as poker and Spirit Slots.</p>
+          <p className="muted">These tables use the same DAT account as poker and DAT Slots.</p>
           <a
             href="/play"
             className="cta"
@@ -190,7 +190,7 @@ export function CasinoApp({ onNavigate }: { onNavigate: (next: SitePage) => void
               onNavigate("play");
             }}
           >
-            Go to login &amp; Play
+            Go to login &amp; Poker
           </a>
         </section>
       ) : (

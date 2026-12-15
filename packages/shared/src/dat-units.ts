@@ -1,6 +1,11 @@
 /** Chia CAT tokens use 1000 mojos per whole token (not XCH's 10^12). */
 export const CAT_MOJOS_PER_TOKEN = 1000n;
 
+/** Native XCH uses 1e12 mojos per coin. Arcade stakes use this. Poker buy-ins stay on CAT mojos. */
+export const XCH_MOJOS_PER_COIN = 1_000_000_000_000n;
+
+export type StakeAsset = "dat" | "xch";
+
 function splitSignedMojos(n: bigint): { sign: string; whole: bigint; frac: bigint } {
   const negative = n < 0n;
   const abs = negative ? -n : n;
@@ -21,6 +26,19 @@ export function formatDatMojos(mojos: bigint | string, ticker = "DAT"): string {
 
 export function datTokensToMojos(tokens: bigint | number | string): bigint {
   return BigInt(tokens) * CAT_MOJOS_PER_TOKEN;
+}
+
+export function formatXchMojos(mojos: bigint | string): string {
+  const n = typeof mojos === "string" ? BigInt(mojos) : mojos;
+  const whole = n / XCH_MOJOS_PER_COIN;
+  const frac = n % XCH_MOJOS_PER_COIN;
+  if (frac === 0n) return `${whole} XCH`;
+  const fracStr = frac.toString().padStart(12, "0").replace(/0+$/, "");
+  return `${whole}.${fracStr} XCH`;
+}
+
+export function formatStake(mojos: bigint | string, asset: StakeAsset): string {
+  return asset === "xch" ? formatXchMojos(mojos) : formatDatMojos(mojos, "DAT");
 }
 
 /** DAT amount for an input box (no ticker), e.g. `10` or `1.5`. */

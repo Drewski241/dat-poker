@@ -20,13 +20,16 @@ export function SiteNav({
         Home
       </a>
       <a href={pageToPath("play")} className={page === "play" ? "active" : ""} onClick={go("play")}>
-        Play
+        Poker
       </a>
       <a href={pageToPath("slots")} className={page === "slots" ? "active" : ""} onClick={go("slots")}>
         DAT Slots
       </a>
       <a href={pageToPath("casino")} className={page === "casino" ? "active" : ""} onClick={go("casino")}>
         Casino
+      </a>
+      <a href={pageToPath("arcade")} className={page === "arcade" ? "active" : ""} onClick={go("arcade")}>
+        Arcade
       </a>
       <a href={pageToPath("feedback")} className={page === "feedback" ? "active" : ""} onClick={go("feedback")}>
         Feedback

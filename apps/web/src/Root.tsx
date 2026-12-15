@@ -3,6 +3,7 @@ import { App } from "./App.js";
 import { Feedback } from "./Feedback.js";
 import { Landing } from "./Landing.js";
 import { Privacy } from "./Privacy.js";
+import { ArcadePage } from "./arcade/ArcadePage.js";
 import { CasinoApp } from "./CasinoApp.js";
 import { SlotsApp } from "./SlotsApp.js";
 import { pageToPath, pathToPage, type SitePage } from "./site-route.js";
@@ -37,6 +38,9 @@ export function Root() {
   }
   if (page === "casino") {
     return <CasinoApp onNavigate={onNavigate} />;
+  }
+  if (page === "arcade") {
+    return <ArcadePage onNavigate={onNavigate} />;
   }
   if (page === "feedback") {
     return <Feedback onNavigate={onNavigate} />;

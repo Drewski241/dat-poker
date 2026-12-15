@@ -14,7 +14,7 @@ if [[ -z "${WEB_ROOT:-}" ]]; then
     WEB_ROOT="/usr/share/nginx/html"
   fi
 fi
-REPO_REF="${DAT_POKER_REPO_REF:-cursor/hybrid-dat-chia-gaming-3c03}"
+REPO_REF="${DAT_POKER_REPO_REF:-cursor/arcade-on-beta-11e5}"
 
 cd "$INSTALL_ROOT"
 ENV_FILE="$INSTALL_ROOT/.env"
@@ -70,14 +70,50 @@ export DAT_POKER_STAGE="${DAT_POKER_STAGE:-beta}"
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=512}"
 export VITE_APP_STAGE="${DAT_POKER_STAGE:-beta}"
 
+# Keep accounts, the ledger, slot jackpots, casino tables, and NFT races
+# outside the git checkout. Tracked copies of the NFT files would otherwise
+# replace the live ones.
+keep_host_data() {
+  local keep="$1"
+  rm -rf "$keep"
+  mkdir -p "$keep"
+  if [[ -d "$INSTALL_ROOT/data" ]]; then
+    cp -a "$INSTALL_ROOT/data" "$keep/data"
+  fi
+  if [[ -f "$INSTALL_ROOT/.env" ]]; then
+    cp -a "$INSTALL_ROOT/.env" "$keep/env"
+  fi
+}
+
+restore_host_data() {
+  local keep="${DAT_POKER_KEEP_DIR:-}"
+  if [[ -z "$keep" || ! -d "$keep" ]]; then
+    return 0
+  fi
+  if [[ -d "$keep/data" ]]; then
+    mkdir -p "$INSTALL_ROOT/data"
+    cp -a "$keep/data/." "$INSTALL_ROOT/data/"
+  fi
+  if [[ -f "$keep/env" && ! -f "$INSTALL_ROOT/.env" ]]; then
+    cp -a "$keep/env" "$INSTALL_ROOT/.env"
+  fi
+  rm -rf "$keep"
+  unset DAT_POKER_KEEP_DIR
+}
+
 # bash already loaded this file. After checkout, re-exec so health checks
 # and Caddy/nginx handling come from the fetched script, not the old one.
 if [[ "${DAT_POKER_REDEPLOY_REEXEC:-}" != "1" ]]; then
+  DAT_POKER_KEEP_DIR="$(mktemp -d /var/tmp/dat-poker-keep.XXXXXX)"
+  keep_host_data "$DAT_POKER_KEEP_DIR"
+  export DAT_POKER_KEEP_DIR
   git fetch --depth 1 origin "$REPO_REF"
   git -c advice.detachedHead=false checkout -f FETCH_HEAD
   export DAT_POKER_REDEPLOY_REEXEC=1
   exec bash "$INSTALL_ROOT/deploy/aws-ec2/redeploy.sh"
 fi
+
+restore_host_data
 
 corepack enable
 corepack prepare pnpm@9.15.0 --activate
@@ -112,6 +148,14 @@ if ! grep -rq "Create account" "$WEB_ROOT" 2>/dev/null; then
 fi
 if ! grep -rq "Choose your game" "$WEB_ROOT" 2>/dev/null; then
   echo "ERROR: post-login game chooser missing from web dist" >&2
+  exit 1
+fi
+if ! grep -q "/v1/arcade/matches" "$INSTALL_ROOT/services/api/dist/routes/arcade.js" 2>/dev/null; then
+  echo "ERROR: arcade hub missing from the API build" >&2
+  exit 1
+fi
+if ! grep -rq "Waiting room for two-player" "$WEB_ROOT" 2>/dev/null; then
+  echo "ERROR: arcade waiting room missing from web dist" >&2
   exit 1
 fi
 echo "Web build ${VITE_BUILD_ID} → ${WEB_ROOT} (login + poker + Spirit Slots OK)"
@@ -176,4 +220,4 @@ if [[ "$ok" -ne 1 ]]; then
   exit 1
 fi
 echo "beta redeploy ok"
-echo "Spirit Slots UI: open /slots (or tap ✨ Spirit Slots in the nav). Poker: /play"
+echo "Spirit Slots UI: open /slots. Poker: /play. Arcade waiting room: /arcade"

@@ -3,6 +3,9 @@ import {
   CAT_MOJOS_PER_TOKEN,
   formatDatAmount,
   formatDatMojos,
+  formatStake,
+  formatXchMojos,
+  XCH_MOJOS_PER_COIN,
   parseDatTokensToMojos,
   playthroughHandsRequired,
   playthroughUnlockedMojos,
@@ -15,6 +18,16 @@ import {
   isAllowedSlotBetMojos,
   parseSlotBetMojos,
 } from "./dat-units.js";
+
+describe("formatXchMojos", () => {
+  it("formats arcade XCH stakes from 1e12 mojos", () => {
+    expect(XCH_MOJOS_PER_COIN).toBe(1_000_000_000_000n);
+    expect(formatXchMojos(XCH_MOJOS_PER_COIN)).toBe("1 XCH");
+    expect(formatXchMojos(10_000_000_000n)).toBe("0.01 XCH");
+    expect(formatStake("1000", "dat")).toBe("1 DAT");
+    expect(formatStake("1000000000", "xch")).toBe("0.001 XCH");
+  });
+});
 
 describe("formatDatMojos", () => {
   it("formats whole DAT tokens from CAT mojos", () => {

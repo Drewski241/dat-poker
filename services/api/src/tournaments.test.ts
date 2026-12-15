@@ -4,6 +4,7 @@ import { resetSiteDatLedger } from "./site-dat-ledger.js";
 import { registerSiteDatRoutes } from "./routes/site-dat.js";
 import { registerTournamentRoutes } from "./routes/tournaments.js";
 import { resetTournaments } from "./tournaments.js";
+import { issueTestSession, resetPlayerSessionsForTests } from "./player-session.js";
 
 const PLAYER_A = "xch1yg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3qzarh9q";
 const PLAYER_B = "xch1424242424242424242424242424242424242424242424242424q48w9sf";
@@ -17,10 +18,15 @@ async function buildApp() {
   return app;
 }
 
+function operatorHeaders(): { authorization: string } {
+  return { authorization: `Bearer ${issueTestSession(PLAYER_A).token}` };
+}
+
 async function createSng(app: Awaited<ReturnType<typeof buildApp>>, buyInMojos = "1000") {
   const response = await app.inject({
     method: "POST",
     url: "/v1/tournaments",
+    headers: operatorHeaders(),
     payload: { format: "sng", buyInMojos, maxEntries: 8 },
   });
   expect(response.statusCode).toBe(200);
@@ -62,6 +68,7 @@ describe("tournament pool and site DAT", () => {
     process.env.DAT_SITE_REDEEM_CAP_MOJOS = "1000000";
     resetTournaments();
     resetSiteDatLedger();
+    resetPlayerSessionsForTests();
   });
 
   afterEach(() => {
@@ -71,6 +78,16 @@ describe("tournament pool and site DAT", () => {
     Object.assign(process.env, previous);
     resetTournaments();
     resetSiteDatLedger();
+  });
+
+  it("rejects a tournament opened without an account", async () => {
+    const app = await buildApp();
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/tournaments",
+      payload: { format: "sng", buyInMojos: "1000", maxEntries: 8 },
+    });
+    expect(response.statusCode).toBe(401);
   });
 
   it("requires a wallet signature to join", async () => {
@@ -165,6 +182,7 @@ describe("tournament pool and site DAT", () => {
     const six = await app.inject({
       method: "POST",
       url: "/v1/tournaments",
+      headers: operatorHeaders(),
       payload: { format: "sng", buyInMojos: "1000", maxEntries: 6 },
     });
     expect(six.statusCode).toBe(400);
@@ -173,6 +191,7 @@ describe("tournament pool and site DAT", () => {
     const custom = await app.inject({
       method: "POST",
       url: "/v1/tournaments",
+      headers: operatorHeaders(),
       payload: { format: "sng", buyInMojos: "1000", maxEntries: 8, payoutBps: [10_000] },
     });
     expect(custom.statusCode).toBe(400);
@@ -181,6 +200,7 @@ describe("tournament pool and site DAT", () => {
     const sixteen = await app.inject({
       method: "POST",
       url: "/v1/tournaments",
+      headers: operatorHeaders(),
       payload: { format: "sng", buyInMojos: "1000", maxEntries: 16 },
     });
     expect(sixteen.statusCode).toBe(200);
@@ -191,6 +211,7 @@ describe("tournament pool and site DAT", () => {
     const open = await app.inject({
       method: "POST",
       url: "/v1/tournaments",
+      headers: operatorHeaders(),
       payload: { format: "mtt", buyInMojos: "1000" },
     });
     expect(open.statusCode).toBe(200);
@@ -201,6 +222,7 @@ describe("tournament pool and site DAT", () => {
     const seated = await app.inject({
       method: "POST",
       url: `/v1/tournaments/${open.json().id}/fill-house`,
+      headers: operatorHeaders(),
       payload: { seats: 3 },
     });
     expect(seated.statusCode).toBe(200);
@@ -213,6 +235,7 @@ describe("tournament pool and site DAT", () => {
     const created = await app.inject({
       method: "POST",
       url: "/v1/tournaments",
+      headers: operatorHeaders(),
       payload: { format: "mtt", buyInMojos: "1000", maxEntries: 2 },
     });
     expect(created.statusCode).toBe(200);
@@ -258,6 +281,7 @@ describe("tournament pool and site DAT", () => {
     const settled = await app.inject({
       method: "POST",
       url: `/v1/tournaments/${tournament.id}/settle`,
+      headers: operatorHeaders(),
       payload: { finishOrder: [PLAYER_A, PLAYER_B] },
     });
     expect(settled.statusCode).toBe(400);
@@ -266,6 +290,7 @@ describe("tournament pool and site DAT", () => {
     const threePlaces = await app.inject({
       method: "POST",
       url: `/v1/tournaments/${tournament.id}/settle`,
+      headers: operatorHeaders(),
       payload: {
         payouts: [
           { address: PLAYER_A, amountMojos: "1500" },
@@ -329,6 +354,7 @@ describe("tournament pool and site DAT", () => {
     const cancelled = await app.inject({
       method: "POST",
       url: `/v1/tournaments/${tournament.id}/cancel`,
+      headers: operatorHeaders(),
     });
     expect(cancelled.statusCode).toBe(200);
     expect(cancelled.json().status).toBe("cancelled");
@@ -351,6 +377,7 @@ describe("tournament pool and site DAT", () => {
     const early = await app.inject({
       method: "POST",
       url: `/v1/tournaments/${tournament.id}/settle`,
+      headers: operatorHeaders(),
       payload: { playerWinsAddress: PLAYER_A },
     });
     expect(early.statusCode).toBe(400);
@@ -375,6 +402,7 @@ describe("tournament pool and site DAT", () => {
     const filled = await app.inject({
       method: "POST",
       url: `/v1/tournaments/${tournament.id}/fill-house`,
+      headers: operatorHeaders(),
       payload: {},
     });
     expect(filled.statusCode).toBe(200);
@@ -388,6 +416,7 @@ describe("tournament pool and site DAT", () => {
     const won = await app.inject({
       method: "POST",
       url: `/v1/tournaments/${tournament.id}/settle`,
+      headers: operatorHeaders(),
       payload: { playerWinsAddress: PLAYER_A },
     });
     expect(won.statusCode).toBe(200);
@@ -427,6 +456,7 @@ describe("tournament pool and site DAT", () => {
     const filled = await app.inject({
       method: "POST",
       url: `/v1/tournaments/${tournament.id}/fill-house`,
+      headers: operatorHeaders(),
       payload: {},
     });
     expect(filled.json().houseCount).toBe(7);
@@ -434,6 +464,7 @@ describe("tournament pool and site DAT", () => {
     const cancelled = await app.inject({
       method: "POST",
       url: `/v1/tournaments/${tournament.id}/cancel`,
+      headers: operatorHeaders(),
     });
     expect(cancelled.statusCode).toBe(200);
     const balance = await app.inject({ method: "GET", url: `/v1/wallet/site-dat?address=${PLAYER_B}` });

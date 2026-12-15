@@ -18,6 +18,7 @@ import { registerSessionRoutes } from "./routes/session.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerPlayRoutes } from "./routes/play.js";
 import { registerSlotsRoutes } from "./routes/slots.js";
+import { registerArcadeRoutes } from "./routes/arcade.js";
 import { registerCasinoRoutes } from "./routes/casino.js";
 import { registerSiteDatRoutes } from "./routes/site-dat.js";
 import { registerTournamentRoutes } from "./routes/tournaments.js";
@@ -32,6 +33,7 @@ const chiaClient = new ChiaGamingClient({
   network: (process.env.CHIA_NETWORK as "mainnet" | "testnet") ?? "mainnet",
   lobbyUrl: process.env.CHIA_GAMING_LOBBY_URL ?? "http://localhost:3001",
   gameUrl: process.env.CHIA_GAMING_GAME_URL ?? "http://localhost:3000",
+  hubUrl: process.env.CHIA_GAMING_HUB_URL,
   coinsetUrl: process.env.COINSET_URL ?? "https://coinset.org",
   walletConnect: process.env.WALLETCONNECT_PROJECT_ID
     ? {
@@ -66,6 +68,7 @@ async function main(): Promise<void> {
   registerPlayRoutes(app);
   registerSlotsRoutes(app);
   registerCasinoRoutes(app);
+  registerArcadeRoutes(app, chiaClient);
 
   app.get("/v1/variants", async () => ({
     variants: POKER_VARIANTS,

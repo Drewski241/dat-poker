@@ -33,5 +33,7 @@ export interface ChiaBridgeConfig {
   lobbyUrl: string;
   gameUrl: string;
   coinsetUrl: string;
+  /** chia-gaming 0.4 hub. Falls back to lobbyUrl when unset. */
+  hubUrl?: string;
   walletConnect?: WalletConnectConfig;
 }

@@ -1,4 +1,5 @@
 export * from "./types.js";
+export * from "./upstream.js";
 export * from "./chia-gaming-client.js";
 export * from "./hybrid-session.js";
 export * from "./settlement.js";

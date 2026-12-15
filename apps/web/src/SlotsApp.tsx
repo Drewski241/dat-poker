@@ -76,7 +76,7 @@ export function SlotsApp({
             <h2>Sign in to play DAT slots</h2>
             <p className="muted">Five machines · five separate progressive jackpots · one account balance.</p>
             <a href="/play" className="cta" onClick={(e) => { e.preventDefault(); onNavigate("play"); }}>
-              Go to login &amp; Play
+              Go to login &amp; Poker
             </a>
           </section>
         ) : view === "lobby" ? (
