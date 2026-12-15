@@ -35,15 +35,20 @@ export function drawScene(
 
   const shift = rival ? ghostShift(state, rival.state) : 0;
   ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 28, VIEW_W, VIEW_H - 28);
+  ctx.clip();
+  ctx.save();
   ctx.translate(-camera, 0);
   paintWorld(ctx, state, wash, accent);
   if (rival) paintGhost(ctx, rival, shift);
   paintActor(ctx, state, player, accent);
   ctx.restore();
+  ctx.restore();
   if (rival) paintGhostMarker(ctx, rival, camera, shift);
 
   ctx.fillStyle = "rgba(0,0,0,0.55)";
-  ctx.fillRect(0, 0, VIEW_W, 26);
+  ctx.fillRect(0, 0, VIEW_W, 28);
   ctx.font = "10px ui-monospace, monospace";
   const seconds = Math.max(0, (750 - state.tick) / 30);
   const you = scoreOf(state);

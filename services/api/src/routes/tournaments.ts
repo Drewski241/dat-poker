@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { TableFormat } from "@dat-poker/shared";
 import type { EntryCustody } from "@dat-poker/chia-bridge";
+import { requirePlayer } from "../player-session.js";
 import { readDatTokenConfig } from "../wallet-config.js";
 import { readAuthorizerPublicKey } from "../tournament-config.js";
 import {
@@ -37,6 +38,7 @@ export function registerTournamentRoutes(app: FastifyInstance): void {
       refundAfterSeconds?: number;
     };
   }>("/v1/tournaments", async (req, reply) => {
+    if (!requirePlayer(req, reply)) return;
     const dat = readDatTokenConfig();
     try {
       return createTournament({
@@ -118,6 +120,7 @@ export function registerTournamentRoutes(app: FastifyInstance): void {
   app.post<{ Params: { tournamentId: string } }>(
     "/v1/tournaments/:tournamentId/cancel",
     async (req, reply) => {
+      if (!requirePlayer(req, reply)) return;
       try {
         return cancelTournament(req.params.tournamentId);
       } catch (error) {
@@ -130,6 +133,7 @@ export function registerTournamentRoutes(app: FastifyInstance): void {
     Params: { tournamentId: string };
     Body: { seats?: number };
   }>("/v1/tournaments/:tournamentId/fill-house", async (req, reply) => {
+    if (!requirePlayer(req, reply)) return;
     try {
       return fillHouse(req.params.tournamentId, req.body?.seats);
     } catch (error) {
@@ -145,6 +149,7 @@ export function registerTournamentRoutes(app: FastifyInstance): void {
       playerWinsAddress?: string;
     };
   }>("/v1/tournaments/:tournamentId/settle", async (req, reply) => {
+    if (!requirePlayer(req, reply)) return;
     try {
       return settleTournament(req.params.tournamentId, req.body ?? {});
     } catch (error) {

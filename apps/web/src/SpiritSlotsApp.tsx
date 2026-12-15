@@ -38,9 +38,9 @@ export function SpiritSlotsApp({ onNavigate }: { onNavigate: (next: SitePage) =>
           <p className="muted">Loading…</p>
         ) : !playerId ? (
           <section className="panel">
-            <h2>Sign in to play Spirit Slots</h2>
+            <h2>Sign in to play DAT Slots</h2>
             <p className="muted">
-              Create an account or sign in on the Play page first. Poker and slots share the same
+              Create an account or sign in on the Poker page first. Poker and slots share the same
               daily redeem and table stack.
             </p>
             <p>
@@ -52,7 +52,7 @@ export function SpiritSlotsApp({ onNavigate }: { onNavigate: (next: SitePage) =>
                   onNavigate("play");
                 }}
               >
-                Go to login &amp; Play
+                Go to login &amp; Poker
               </a>
             </p>
           </section>

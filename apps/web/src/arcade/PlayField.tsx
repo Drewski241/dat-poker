@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   MAX_TICKS,
   createMatch,
@@ -25,6 +25,19 @@ function readKeys(keys: Set<string>): InputFrame {
   return { x, y, action: action ? 1 : 0 };
 }
 
+function takeInput(keys: Set<string>, latch: InputFrame): InputFrame {
+  const held = readKeys(keys);
+  const input: InputFrame = {
+    x: held.x !== 0 ? held.x : latch.x,
+    y: held.y !== 0 ? held.y : latch.y,
+    action: held.action || latch.action ? 1 : 0,
+  };
+  latch.x = 0;
+  latch.y = 0;
+  latch.action = 0;
+  return input;
+}
+
 function stillRunning(state: SimState, index: number, tapeLength: number | null): boolean {
   if (state.finished || state.failed || state.tick >= MAX_TICKS) return false;
   if (tapeLength == null) return true;
@@ -49,6 +62,12 @@ export function PlayField(props: {
   const sealedRef = useRef(props.sealedScore);
   sealedRef.current = props.sealedScore;
   const stopRef = useRef(false);
+  const keysRef = useRef(new Set<string>());
+  const latchRef = useRef<InputFrame>({ x: 0, y: 0, action: 0 });
+  const youScoreRef = useRef<HTMLElement>(null);
+  const rivalScoreRef = useRef<HTMLElement>(null);
+  const deltaRef = useRef<HTMLDivElement>(null);
+  const doneRef = useRef<HTMLElement>(null);
   const watch = Boolean(props.youTape);
   const [armed, setArmed] = useState(watch);
   const [board, setBoard] = useState<{ you: number; rival: number | null; rivalDone: boolean }>({
@@ -82,6 +101,20 @@ export function PlayField(props: {
     });
   }, [armed, props.gameId, props.seed, props.runId, props.rivalTape, props.rivalName, props.youName, props.sealedScore]);
 
+  const writeBoard = (you: number, rival: number | null, rivalDone: boolean) => {
+    if (youScoreRef.current) youScoreRef.current.textContent = String(you);
+    if (rivalScoreRef.current) rivalScoreRef.current.textContent = rival == null ? "—" : String(rival);
+    if (doneRef.current) doneRef.current.hidden = !rivalDone;
+    const delta = rival == null ? null : you - rival;
+    const tone = delta == null ? "wait" : delta > 0 ? "ahead" : delta < 0 ? "behind" : "tied";
+    const verdict =
+      delta == null ? (rivalDone ? "finished" : "waiting") : delta === 0 ? "tied" : delta > 0 ? `ahead ${delta}` : `behind ${-delta}`;
+    if (deltaRef.current) {
+      deltaRef.current.className = `delta ${tone}`;
+      deltaRef.current.textContent = verdict;
+    }
+  };
+
   useEffect(() => {
     if (!armed) return;
     stopRef.current = false;
@@ -95,7 +128,12 @@ export function PlayField(props: {
     const tape: number[] = [];
     let youIndex = 0;
     let rivalIndex = 0;
-    const keys = new Set<string>();
+    const keys = keysRef.current;
+    const latch = latchRef.current;
+    keys.clear();
+    latch.x = 0;
+    latch.y = 0;
+    latch.action = 0;
     let raf = 0;
     let acc = 0;
     let last = performance.now();
@@ -105,12 +143,19 @@ export function PlayField(props: {
       sent = true;
       onCompleteRef.current?.(tape.slice(), replay(props.gameId, props.seed, tape));
     };
+    const remember = () => {
+      const frame = readKeys(keys);
+      if (frame.x) latch.x = frame.x;
+      if (frame.y) latch.y = frame.y;
+      if (frame.action) latch.action = 1;
+    };
     const down = (event: KeyboardEvent) => {
       if (youTape) return;
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(event.key.toLowerCase())) {
         event.preventDefault();
       }
       keys.add(event.key.toLowerCase());
+      remember();
     };
     const up = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase());
     if (!youTape) {
@@ -128,7 +173,7 @@ export function PlayField(props: {
         guard += 1;
         acc -= 1000 / 30;
         if (youRunning) {
-          const input = youTape ? unpackFrame(youTape[youIndex] ?? 0) : readKeys(keys);
+          const input = youTape ? unpackFrame(youTape[youIndex] ?? 0) : takeInput(keys, latch);
           if (!youTape) tape.push(packFrame(input));
           youIndex += 1;
           state = stepMatch(state, input);
@@ -151,11 +196,7 @@ export function PlayField(props: {
       const rivalDone = rival
         ? !stillRunning(rival, rivalIndex, rivalTape.length)
         : typeof sealedRef.current === "number";
-      setBoard((prev) =>
-        prev.you === youScore && prev.rival === rivalScore && prev.rivalDone === rivalDone
-          ? prev
-          : { you: youScore, rival: rivalScore, rivalDone },
-      );
+      writeBoard(youScore, rivalScore, rivalDone);
       const youDone = !stillRunning(state, youIndex, youTape ? youTape.length : null) || stopRef.current;
       const rivalDoneNow = rival == null || !stillRunning(rival, rivalIndex, rivalTape.length);
       if (youTape ? youDone && rivalDoneNow : youDone) finish();
@@ -192,16 +233,49 @@ export function PlayField(props: {
         <div className="you">
           <span>You</span>
           <strong>{props.youName}</strong>
-          <em>{board.you}</em>
+          <em ref={youScoreRef}>{board.you}</em>
         </div>
-        <div className={`delta ${tone}`}>{verdict}</div>
+        <div ref={deltaRef} className={`delta ${tone}`}>{verdict}</div>
         <div className="rival">
           <span>Against</span>
           <strong>{props.rivalName}</strong>
-          <em>{board.rival ?? "—"}</em>
-          {board.rivalDone && <span className="done">finished</span>}
+          <em ref={rivalScoreRef}>{board.rival ?? "—"}</em>
+          <span ref={doneRef} className="done" hidden={!board.rivalDone}>
+            finished
+          </span>
         </div>
       </div>
+      {armed && !watch && (
+        <div className="touch-controls" aria-label="On-screen controls">
+          {(
+            [
+              ["arrowleft", "Left"],
+              ["arrowright", "Right"],
+              ["arrowup", "Up"],
+              ["arrowdown", "Down"],
+              [" ", "Action"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={label}
+              type="button"
+              onPointerDown={(event: ReactPointerEvent<HTMLButtonElement>) => {
+                event.preventDefault();
+                event.currentTarget.setPointerCapture(event.pointerId);
+                keysRef.current.add(key);
+                const frame = readKeys(keysRef.current);
+                if (frame.x) latchRef.current.x = frame.x;
+                if (frame.y) latchRef.current.y = frame.y;
+                if (frame.action) latchRef.current.action = 1;
+              }}
+              onPointerUp={() => keysRef.current.delete(key)}
+              onPointerCancel={() => keysRef.current.delete(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="row">
         {watch ? (
           <p className="muted">Both runs, on the same course.</p>

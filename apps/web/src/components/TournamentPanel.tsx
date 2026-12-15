@@ -15,6 +15,7 @@ interface TournamentPanelProps {
   session: WcSession | null;
   wcConfig: { projectId: string; chainId: string } | null;
   walletAddress: string | null;
+  signedIn: boolean;
   run: (label: string, fn: () => Promise<void>) => void;
 }
 
@@ -29,6 +30,7 @@ export function TournamentPanel({
   session,
   wcConfig,
   walletAddress,
+  signedIn,
   run,
 }: TournamentPanelProps) {
   const [siteBalance, setSiteBalance] = useState<string | null>(null);
@@ -202,14 +204,17 @@ export function TournamentPanel({
           <strong>{siteBalance == null ? "…" : formatDatMojos(siteBalance, ticker)}</strong>
         </p>
       )}
+      {!signedIn && (
+        <p className="muted small">Sign in under Account to open a tournament, seat the house, or cancel one.</p>
+      )}
       <div className="row">
-        <button type="button" className="secondary" disabled={busy || !apiOk} onClick={() => createSng(8)}>
+        <button type="button" className="secondary" disabled={busy || !apiOk || !signedIn} onClick={() => createSng(8)}>
           Create 8-player sit &amp; go
         </button>
-        <button type="button" className="secondary" disabled={busy || !apiOk} onClick={() => createSng(16)}>
+        <button type="button" className="secondary" disabled={busy || !apiOk || !signedIn} onClick={() => createSng(16)}>
           Create 16-player sit &amp; go
         </button>
-        <button type="button" className="secondary" disabled={busy || !apiOk} onClick={createOpen}>
+        <button type="button" className="secondary" disabled={busy || !apiOk || !signedIn} onClick={createOpen}>
           Create open tournament
         </button>
         <button
@@ -276,6 +281,9 @@ export function TournamentPanel({
                   Sign and join
                 </button>
               </div>
+              {(!session || !walletAddress) && (
+                <p className="muted small">Connect Sage to sign and join. The button stays off until a wallet is paired.</p>
+              )}
             </>
           )}
           {myEntry?.status === "awaiting_lock" && (
@@ -313,7 +321,7 @@ export function TournamentPanel({
                     onChange={(event) => setHouseSeats(event.target.value)}
                   />
                 )}
-                <button type="button" className="secondary" disabled={busy} onClick={seatHouse}>
+                <button type="button" className="secondary" disabled={busy || !signedIn} onClick={seatHouse}>
                   {tournament.format === "sng"
                     ? `Seat the house (${Math.max(tournament.maxEntries - tournament.entries.length, 0)} seats)`
                     : "Seat the house"}
@@ -330,7 +338,7 @@ export function TournamentPanel({
                 </p>
               )}
               <div className="row">
-                <button type="button" className="secondary" disabled={busy} onClick={cancel}>
+                <button type="button" className="secondary" disabled={busy || !signedIn} onClick={cancel}>
                   Cancel and refund
                 </button>
                 <button

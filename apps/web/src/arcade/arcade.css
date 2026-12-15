@@ -154,12 +154,18 @@ canvas.stage.smooth {
   max-width: 960px;
 }
 
+.beta-panel .mono {
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
 .race-board .you,
 .race-board .rival {
+  position: relative;
   background: #121a24;
   border-radius: 10px;
-  padding: 0.55rem 0.75rem;
-  min-height: 5.6rem;
+  padding: 0.55rem 0.75rem 1.4rem;
+  min-height: 6.2rem;
 }
 
 .race-board .you {
@@ -190,9 +196,30 @@ canvas.stage.smooth {
 }
 
 .race-board .done {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.35rem;
+  left: 0.75rem;
   text-transform: none;
   letter-spacing: 0;
   font-size: 0.75rem;
+}
+
+.race-board .done[hidden] {
+  display: none;
+}
+
+.touch-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+  max-width: 960px;
+}
+
+.touch-controls button {
+  min-width: 4.2rem;
+  min-height: 2.6rem;
 }
 
 .race-board .delta {

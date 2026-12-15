@@ -189,8 +189,8 @@ export function AuthPanel({
     setUsername(verificationPending.username);
     setEmail(verificationPending.email);
     setMode("verify");
-    setLocalInfo("Check your email for a verification code.");
-  }, [verificationPending]);
+    setLocalInfo(emailDeliversToInbox ? "Check your email for a verification code." : null);
+  }, [verificationPending, emailDeliversToInbox]);
 
   const switchMode = (next: "register" | "login" | "verify" | "reset" | "add-email") => {
     setMode(next);
@@ -217,8 +217,8 @@ export function AuthPanel({
             code: verifyCode.trim(),
             ...compliance,
           });
-        } catch (e) {
-          setLocalError((e as Error).message);
+        } catch {
+          setLocalInfo(null);
         }
       })();
       return;
@@ -341,6 +341,9 @@ export function AuthPanel({
           Reset password
         </button>
       </div>
+      {mode === "login" && complianceRequired && (
+        <p className="muted small">Sign-in confirms the country you are in and the current terms.</p>
+      )}
       {(mode === "register" ||
         mode === "login" ||
         mode === "verify" ||
@@ -623,8 +626,7 @@ export function AuthPanel({
         </p>
       )}
       {localInfo && <p className="banner info">{localInfo}</p>}
-      {apiError && <p className="banner error">{apiError}</p>}
-      {localError && <p className="banner error">{localError}</p>}
+      {localError && !apiError && <p className="banner error">{localError}</p>}
       <p className="muted small">
         Play and redeem funded DAT with this account. Connect Sage later only if you
         want DAT in your wallet.

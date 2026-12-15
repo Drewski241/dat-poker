@@ -57,12 +57,12 @@ export function Feedback({ onNavigate }: { onNavigate: (next: SitePage) => void 
 
   return (
     <div className="app">
-      <div className="beta-banner" role="status">
-        Closed beta feedback — comments and screenshots stay on the game host.
-        They are not posted publicly.
-      </div>
       <header>
         <SiteNav page="feedback" onNavigate={onNavigate} />
+        <div className="beta-banner" role="status">
+          Closed beta feedback — comments and screenshots stay on the game host.
+          They are not posted publicly.
+        </div>
         <h1>Beta feedback</h1>
         <p className="tagline">Tell us what broke, what was confusing, or what you want next.</p>
       </header>
@@ -82,6 +82,7 @@ export function Feedback({ onNavigate }: { onNavigate: (next: SitePage) => void 
           onChange={(e) => setComment(e.target.value)}
           placeholder="Example: WalletConnect QR never appeared after I clicked Connect Sage."
         />
+        <p className="muted small">At least 3 characters.</p>
 
         <label htmlFor="feedback-contact">Contact (optional)</label>
         <input

@@ -24,7 +24,8 @@ export function Landing({ onNavigate }: { onNavigate: (next: SitePage) => void }
         <h1>DAT Poker{isBeta ? " beta" : ""}</h1>
         <p className="lede">
           A website you open in the browser. Create an account, redeem funded DAT,
-          and sit at a 6-max table. Connect Sage only if you want DAT in your wallet.
+          and sit a poker table. DAT Slots, the casino, and the arcade use the same account.
+          Connect Sage only if you want DAT in your wallet.
         </p>
         <p>
           <a
@@ -48,8 +49,8 @@ export function Landing({ onNavigate }: { onNavigate: (next: SitePage) => void }
             Add an email if you want to reset a forgotten password. You do not need Sage to play.
           </li>
           <li>
-            After sign-in, choose <strong>Poker</strong> or <strong>DAT Slots</strong> (five progressives) — same daily
-            redeem and play stack.
+            After sign-in, choose <strong>Poker</strong>, <strong>DAT Slots</strong> (five progressives), <strong>Casino</strong>,
+            or <strong>Arcade</strong>. Poker, slots, and the casino share the daily redeem.
           </li>
           <li>
             <strong>Redeem 5000 DAT</strong> once per UTC day. That is in-game table

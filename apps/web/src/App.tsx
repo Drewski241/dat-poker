@@ -2249,7 +2249,7 @@ export function App({ onNavigate }: { onNavigate?: (next: SitePage) => void } = 
           </p>
         )}
         <p className={`api-status ${apiOk ? "ok" : apiOk === false ? "err" : ""}`}>
-          API: {apiOk === null ? "checking…" : apiOk ? "connected" : "offline (run pnpm dev:api)"}
+          API: {apiOk === null ? "checking…" : apiOk ? "connected" : "offline"}
         </p>
       </header>
 
@@ -2332,6 +2332,7 @@ export function App({ onNavigate }: { onNavigate?: (next: SitePage) => void } = 
         session={session}
         wcConfig={wcConfig}
         walletAddress={walletAddress}
+        signedIn={Boolean(playerId)}
         run={run}
       />
 
@@ -2542,8 +2543,8 @@ export function App({ onNavigate }: { onNavigate?: (next: SitePage) => void } = 
             <h3 className="table-format-heading">16-player sit-n-go (8 per table)</h3>
             <p className="muted small">
               Always two 8-max tables, then an 8-max final — never more than 8 seated at once. Up to{" "}
-              {mtt16MaxHumans} humans; other seats are house bots. Pays 1st–3rd 50% / 30% / 20%. Join
-              from Game modes.
+              {mtt16MaxHumans} humans; other seats are house bots. Pays 1st–3rd 50% / 30% / 20%. Start
+              one with 16-player SNG under Game modes.
             </p>
             <NftChallengePromoCard
               promo={mtt16NftPromo}
@@ -2567,7 +2568,7 @@ export function App({ onNavigate }: { onNavigate?: (next: SitePage) => void } = 
             <h3 className="table-format-heading mtt-format-heading">{configuredMttLabel}</h3>
             <p className="muted small">
               Large MTTs use <strong>8-max tables</strong> throughout. Up to {mttMaxHumans} humans; other seats
-              are house bots. Pays 1st–3rd overall 50% / 30% / 20%. Join from Game modes.
+              are house bots. Pays 1st–3rd overall 50% / 30% / 20%. Start one from Game modes.
             </p>
             <NftChallengePromoCard
               promo={mtt500NftPromo}
@@ -2605,7 +2606,7 @@ export function App({ onNavigate }: { onNavigate?: (next: SitePage) => void } = 
               <div className="lobby">
                 <h3>Active 16-player sit-n-gos</h3>
                 {mtt16Events.length === 0 ? (
-                  <p className="muted small">No 16-player SNG running — use Start above.</p>
+                  <p className="muted small">No 16-player SNG running. Start one from Game modes, under Hold&apos;em tournaments.</p>
                 ) : (
                   <ul className="lobby-list">
                     {mtt16Events.map((ev) => (
@@ -2645,7 +2646,7 @@ export function App({ onNavigate }: { onNavigate?: (next: SitePage) => void } = 
                 )}
                 <h3>Active {configuredMttLabel} events</h3>
                 {largeMttEvents.length === 0 ? (
-                  <p className="muted small">No {configuredMttLabel} running — use Join above to start one.</p>
+                  <p className="muted small">No {configuredMttLabel} running. Start one from Game modes, under Hold&apos;em tournaments.</p>
                 ) : (
                   <ul className="lobby-list">
                     {largeMttEvents.map((ev) => (
@@ -2898,23 +2899,14 @@ export function App({ onNavigate }: { onNavigate?: (next: SitePage) => void } = 
       </section>
 
       <footer>
-        {isBeta ? (
-          <p>
-            DAT POKER public beta. Redeem 5000 DAT per UTC day into a table account (not an
-            on-chain CAT send). 6-max cash, 9-max SNG, 16-player SNG, or {configuredMttLabel}.
-            {" "}
-            <a href="/feedback" onClick={(e) => { e.preventDefault(); onNavigate?.("feedback"); }}>
-              Send feedback
-            </a>
-            .
-          </p>
-        ) : (
-          <p>
-            Configure API <code>.env</code> with WalletConnect + DAT asset id. Run{" "}
-            <code>pnpm dev:api</code>, <code>pnpm dev:treasury</code>, and{" "}
-            <code>pnpm dev:web</code>.
-          </p>
-        )}
+        <p>
+          DAT Poker. Redeem funded DAT into a table account, then play poker, DAT Slots, or the casino.
+          {" "}
+          <a href="/feedback" onClick={(e) => { e.preventDefault(); onNavigate?.("feedback"); }}>
+            Send feedback
+          </a>
+          .
+        </p>
       </footer>
         </>
       )}

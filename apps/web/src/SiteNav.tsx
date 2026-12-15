@@ -20,7 +20,7 @@ export function SiteNav({
         Home
       </a>
       <a href={pageToPath("play")} className={page === "play" ? "active" : ""} onClick={go("play")}>
-        Play
+        Poker
       </a>
       <a href={pageToPath("slots")} className={page === "slots" ? "active" : ""} onClick={go("slots")}>
         DAT Slots

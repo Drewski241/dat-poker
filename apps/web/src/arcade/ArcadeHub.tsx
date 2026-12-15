@@ -62,6 +62,7 @@ export function ArcadeHub() {
   const [offline, setOffline] = useState(false);
   const [gameId, setGameId] = useState<string | null>(null);
   const [room, setRoom] = useState<Room | null>(() => loadRoom());
+  const settledRoom = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(() => localStorage.getItem("dat-arcade-name") ?? "");
 
@@ -77,9 +78,19 @@ export function ArcadeHub() {
   }, []);
 
   useEffect(() => {
+    settledRoom.current = false;
+  }, [room?.matchId]);
+
+  useEffect(() => {
     if (room) sessionStorage.setItem(ROOM_KEY, JSON.stringify(room));
     else sessionStorage.removeItem(ROOM_KEY);
   }, [room]);
+
+  useEffect(() => {
+    return () => {
+      if (settledRoom.current) sessionStorage.removeItem(ROOM_KEY);
+    };
+  }, []);
 
   useEffect(() => {
     void refresh();
@@ -97,7 +108,7 @@ export function ArcadeHub() {
         <p className="tagline">Waiting room for two-player mini games. Stake DAT or XCH, then take a chair.</p>
       </header>
 
-      {offline && <div className="banner error">API offline. Run pnpm dev:api, then refresh.</div>}
+      {offline && <div className="banner error">API offline. Refresh in a moment.</div>}
       {error && <div className="banner error">{error}</div>}
 
       {hub && (
@@ -129,6 +140,9 @@ export function ArcadeHub() {
           matchId={room.matchId}
           mode={room.mode}
           localIds={room.localIds}
+          onSettled={() => {
+            settledRoom.current = true;
+          }}
           onExit={() => {
             setRoom(null);
             setGameId(null);
@@ -428,6 +442,7 @@ function MatchRoom(props: {
   mode: RoomMode;
   localIds: string[];
   onExit: () => void;
+  onSettled?: () => void;
 }) {
   const [match, setMatch] = useState<ArcadeMatch | null>(null);
   const [phase, setPhase] = useState<"sync" | "play" | "between" | "waiting" | "result">("sync");
@@ -500,6 +515,10 @@ function MatchRoom(props: {
       busy.current = false;
     }
   }, [props.localIds, props.matchId, props.mode, props.onExit]);
+
+  useEffect(() => {
+    if (phase === "result") props.onSettled?.();
+  }, [phase, props.onSettled]);
 
   useEffect(() => {
     if (!match || match.status !== "settled" || match.courseSeed == null || !match.tapeA || !match.tapeB) return;
