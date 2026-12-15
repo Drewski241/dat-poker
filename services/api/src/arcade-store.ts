@@ -61,8 +61,7 @@ interface ArcadeMatch {
 const matches = new Map<string, ArcadeMatch>();
 const order: string[] = [];
 
-const LOBBY_NOTE =
-  "Settled by the DAT arcade hub replaying both tapes. A chia-gaming hub only relays /ws/hub and /ws/game for Calpoker, Space Poker, and Krunk. These mini games are not Rue validators yet, so the on-chain referee does not enforce the tape.";
+const LOBBY_NOTE = "Both runs were replayed from the same course. The stake stays on the record.";
 
 function cleanName(raw: unknown): string {
   if (typeof raw !== "string") throw new ArcadeRouteError("Player name is required", 400);

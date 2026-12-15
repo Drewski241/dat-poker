@@ -111,30 +111,6 @@ export function ArcadeHub() {
       {offline && <div className="banner error">API offline. Refresh in a moment.</div>}
       {error && <div className="banner error">{error}</div>}
 
-      {hub && (
-        <section className="panel beta-panel">
-          <h2>Chia Gaming hub</h2>
-          <p>
-            Upstream is still <strong>{hub.upstream.stage}</strong>, release{" "}
-            <strong>{hub.upstream.release}</strong>. Registered games: {hub.upstream.productionGames.join(", ")}.
-            This site is the hub for the arcade. A chia-gaming hub relays {hub.upstream.hubSockets.join(" and ")} and
-            does not keep the stake.
-          </p>
-          <p className="muted small">{hub.upstream.note}</p>
-          <p className="mono small">
-            Configured hub {hub.configuredHubUrl} · {hub.upstreamHubReachable ? "reachable" : "not running"} · player{" "}
-            {hub.configuredPlayerUrl}
-          </p>
-          <p className="small">
-            <a href={hub.upstream.playerAppUrl}>Chia player app</a>
-            {" · "}
-            <a href={hub.upstream.repoUrl}>GitHub</a>
-            {" · "}
-            local demo hub {hub.upstream.localDemo.hubUrl}
-          </p>
-        </section>
-      )}
-
       {room ? (
         <MatchRoom
           matchId={room.matchId}
@@ -694,7 +670,6 @@ function MatchRoom(props: {
           <p className={verified ? "ok-text" : "muted"}>
             {verified ? "Replayed on this machine. Scores match the hub." : "Checking the local replay…"}
           </p>
-          <p className="muted small">{match.lobbyNote}</p>
         </div>
       )}
     </section>

@@ -154,11 +154,6 @@ canvas.stage.smooth {
   max-width: 960px;
 }
 
-.beta-panel .mono {
-  word-break: normal;
-  overflow-wrap: break-word;
-}
-
 .race-board .you,
 .race-board .rival {
   position: relative;
